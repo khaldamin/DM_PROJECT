@@ -46,7 +46,7 @@ def test_pipeline_writes_expected_artifacts_and_compatible_models(monkeypatch):
 
         comparison = original_read_csv(os.path.join(results_dir, "tables", "model_comparison.csv"))
         assert comparison["Model"].tolist() == [
-            "Logistic Regression", "Decision Tree", "Random Forest", "XGBoost", "Tuned XGBoost"
+            "Logistic Regression", "Decision Tree", "Random Forest", "XGBoost", "SVM", "Tuned XGBoost"
         ]
         assert os.path.getsize(os.path.join(results_dir, "tables", "tuning_results.csv")) > 0
         tuning = original_read_csv(os.path.join(results_dir, "tables", "tuning_results.csv"))
