@@ -107,17 +107,17 @@ Application de la méthode de Tukey par écart interquartile ($IQR = Q_3 - Q_1$,
 ## 4. Variable Cible & Détection des Fuites de Données (Critères 4 & 5)
 
 ### 4.1 Distribution et Analyse du Déséquilibre des Classes (Critère 5)
-La variable cible binaire `compatible` présente la distribution suivante :
-- **Classe 0 (Incompatible) :** **$57\,119$ observations ($57{,}12\%$)**
-- **Classe 1 (Compatible) :** **$42\,881$ observations ($42{,}88\%$)**
-- **Ratio de déséquilibre :** **$1{,}33 : 1$**
+La variable cible binaire `compatible` présente la distribution suivante, calculée sur les 100 000 lignes du fichier brut :
+- **Classe 0 (Incompatible) :** **$57\,119$ observations ($57{,}119\%$)**
+- **Classe 1 (Compatible) :** **$42\,881$ observations ($42{,}881\%$)**
+- **Ratio classe 0 / classe 1 :** **$1{,}332 : 1$**
 
 #### Justification Scientifique de l'Approche :
 1. **Pourquoi l'application de SMOTE est néfaste ici :**  
    - Le déséquilibre ($57/43$) est très modéré et ne place pas la classe minoritaire en situation de rareté statistique.  
-   - Appliquer un sur-échantillonnage synthétique (SMOTE) dans un espace continu à 16 dimensions psychométriques corrélées générerait des profils virtuels artificiels (interpolations euclidiennes) risquant de briser les corrélations dyadiques naturelles, de biaiser la calibration des probabilités et d'augmenter le taux de faux positifs.
+   - Aucune expérience SMOTE n'est documentée dans le pipeline actuel. La décision de ne pas l'utiliser est motivée par le déséquilibre modéré et par la nécessité de préserver la structure dyadique; elle ne constitue pas un résultat comparatif mesuré.
 2. **Stratégie méthodologique rigoureuse :**  
-   - **Découpage Stratifié systématique** (`train_test_split(..., stratify=y)` et `StratifiedKFold(n_splits=5)`), assurant une parité parfaite des proportions $57{,}1\% / 42{,}9\%$ dans chaque jeu.
+   - **Découpage stratifié** (`train_test_split(..., stratify=y)` et validation croisée stratifiée à 3 plis dans le pipeline d'entraînement), conservant approximativement les proportions $57{,}119\% / 42{,}881\%$ dans les partitions.
    - **Métriques d'évaluation équilibrées :** Suivi prioritaire du **F1-Score**, de la **Précision**, du **Rappel**, du **ROC-AUC** et du **PR-AUC**, plutôt que de la simple *Accuracy*.
 
 ---
@@ -152,8 +152,10 @@ Le calcul des corrélations linéaires de Pearson entre les variables brutes ind
 **Fondement théorique :**  
 La compatibilité amoureuse n'est pas une propriété intrinsèque d'un individu isolé (un individu très extraverti ou très diplômé n'a pas en soi plus de probabilité de réussir une relation qu'un autre). La compatibilité est une **propriété émergente de la dyade** (du couple), fondée sur la proximité psychologique, la complémentarité des rythmes et l'alignement des valeurs.
 
-### 5.2 Les 16 Caractéristiques d'Interaction Créées (`CupidDataPreprocessor`)
+### 5.2 Les 17 Caractéristiques Dérivées (`CupidDataPreprocessor`)
 C'est précisément la raison pour laquelle le module `src/data/preprocessing.py` a été développé : transformer l'espace individuel stérile en un espace relationnel hautement discriminant.
+
+Le préprocesseur construit 17 variables dérivées : 5 écarts ou concordances démographiques et catégorielles, 8 écarts absolus de traits et 4 mesures agrégées. Avec les 20 colonnes numériques brutes et les 36 indicatrices one-hot issues des six colonnes catégorielles, l'artefact préprocesseur sauvegardé produit **73 variables**. Le nombre one-hot dépend des catégories apprises par cet artefact.
 
 | Caractéristique d'Interaction | Formule / Définition Mathématique | Corrélation Cible ($r$) | Rôle Prédictif |
 | :--- | :---: | :---: | :--- |
@@ -186,10 +188,16 @@ C'est précisément la raison pour laquelle le module `src/data/preprocessing.py
 > **Réponse :** Les seules valeurs signalées par la méthode IQR correspondent à l'ambition professionnelle maximale ($1{,}0$). De plus, les écarts extrêmes de personnalité ($\Delta \approx 1{,}0$) ne sont pas des erreurs d'acquisition mais des couples réels aux tempéraments diamétralement opposés. Les supprimer reviendrait à retirer artificiellement les cas les plus clairement incompatibles, tronquant ainsi la distribution des données et diminuant la capacité du modèle à identifier les incompatibilités nettes.
 
 ### Q3. Pourquoi refusez-vous d'appliquer SMOTE sur la classe minoritaire ?
-> **Réponse :** Le déséquilibre ($57{,}1\%$ vs $42{,}9\%$, ratio $1{,}33:1$) est très léger. Dans un espace continu psychométrique à 16 dimensions corrélées, SMOTE procéderait par interpolation linéaire synthétique entre profils, créant des points aberrants déconnectés des dynamiques de couple réelles et faussant l'estimation des probabilités prédites. Nous avons privilégié une validation croisée stratifiée rigoureuse (`StratifiedKFold`) et le suivi de métriques équilibrées (F1-score, ROC-AUC).
+> **Réponse :** La cible présente un déséquilibre modéré ($57{,}119\%$ vs $42{,}881\%$, ratio $1{,}332:1$). Le pipeline livré n'applique pas SMOTE; il utilise un découpage stratifié et une validation croisée stratifiée à 3 plis, avec suivi du F1-score et du ROC-AUC.
 
 ### Q4. Qu'avez-vous fait de `compatibility_score` et `relationship_longevity_months` ?
 > **Réponse :** Nous avons démontré empiriquement que la cible `compatible` est déduite de façon déterministe par le seuil `compatibility_score >= 65.0` ($100{,}00\%$ d'exactitude). Utiliser cette colonne conduirait à une fuite de données (Data Leakage) absolue. De même, la durée de la relation n'est connue qu'a posteriori. Ces deux colonnes sont donc strictement exclues des variables d'entraînement de tous les modèles.
 
 ### Q5. Comment garantissez-vous l'absence de fuite de données lors du prétraitement ?
 > **Réponse :** Le découpage en jeu d'entraînement ($80\%$) et jeu de test ($20\%$) est réalisé en amont de toute transformation. Le `StandardScaler` (calcul de la moyenne et de l'écart-type) ainsi que le `OneHotEncoder` (apprentissage des catégories présentes) sont ajustés exclusivement sur le jeu d'entraînement via `.fit_transform()`, puis appliqués au jeu de test via `.transform()`. De plus, dans la validation croisée, un préprocesseur dédié est ré-ajusté à l'intérieur de chaque pli (`CupidFoldPreprocessor`).
+
+## Documents connexes
+
+- [Méthodologie et paramètres du pipeline](ENHANCED_METHODOLOGY.md)
+- [Rapport de vérification des résultats](EVALUATION_REPORT.md)
+- [Résultats expérimentaux](../EXPERIMENTAL_RESULTS.md)

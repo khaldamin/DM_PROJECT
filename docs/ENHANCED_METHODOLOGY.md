@@ -2,7 +2,7 @@
 
 > **Document Type:** Formal Research & Technical Methodology Report  
 > **Domain:** Interpersonal Relationship Compatibility & Personality Segmentation via Machine Learning  
-> **Dataset Scale:** 100,000 Dyadic Profile Pairs (26 Raw Features + 16 Interaction Dimensions)  
+> **Dataset Scale:** 100,000 dyadic profile pairs (26 raw profile features per pair; 17 derived dyadic features)
 > **Status:** Enhancement Addition (Strictly Non-Destructive)
 
 ---
@@ -15,7 +15,7 @@ Predicting human romantic and interpersonal compatibility is fundamentally chall
 
 $$f: (\mathbf{x}_A, \mathbf{x}_B) \mapsto \hat{y} \in \{0, 1\}$$
 
-where $\hat{y} = 1$ denotes a compatible pairing (high probability of sustained romantic affinity) and $\hat{y} = 0$ denotes incompatibility. Concurrently, an unsupervised operator $g: \mathbf{x} \mapsto c \in \{0, 1, 2, 3\}$ maps individual temperaments into distinct psychometric archetypes.
+where $\hat{y} = 1$ denotes the dataset's compatible label and $\hat{y} = 0$ its incompatible label. Concurrently, an unsupervised operator $g: \mathbf{x} \mapsto c \in \{0, 1, 2, 3\}$ assigns profiles to one of four exploratory cluster labels.
 
 ---
 
@@ -24,15 +24,17 @@ where $\hat{y} = 1$ denotes a compatible pairing (high probability of sustained 
 ### 2.1 Data Ingestion & Partitions
 The dataset comprises $N = 100,000$ labeled profile pairs. Data splitting is conducted prior to any normalization or transformation to guarantee zero data leakage:
 
-| Partition | Sample Count ($N$) | Proportion | Target Distribution ($y=1$ / $y=0$) |
+| Partition | Sample Count ($N$) | Proportion | Target Distribution ($y=0$ / $y=1$) |
 |---|:---:|:---:|:---:|
-| **Training Set** | 80,000 | 80.0% | 49.98% / 50.02% (Balanced) |
-| **Hold-out Test Set** | 20,000 | 20.0% | 49.97% / 50.03% (Balanced) |
-| **Total** | 100,000 | 100.0% | 49.98% / 50.02% |
+| **Training Set** | 80,000 | 80.0% | 45,695 class 0 (57.119%); 34,305 class 1 (42.881%) |
+| **Hold-out Test Set** | 20,000 | 20.0% | 11,424 class 0 (57.120%); 8,576 class 1 (42.880%) |
+| **Total** | 100,000 | 100.0% | 57,119 class 0 (57.119%); 42,881 class 1 (42.881%) |
+
+The split uses `test_size=0.2`, `random_state=42`, and stratification by `compatible`. The target is moderately imbalanced; it is not balanced at 50/50.
 
 ### 2.2 Feature Space Definition
 Each dyad consists of 13 attributes per individual (prefix `a_` and `b_`):
-- **Demographics:** `age` ($\in [18, 80]$), `education` ($\in \{1, 2, 3, 4\}$ ordinal), `location` ($\in \{\text{Urban, Suburban, Rural}\}$).
+- **Demographics:** observed `age` ($\in [18, 55]$), `education` ($\in \{1, 2, 3, 4, 5\}$ ordinal), `location` ($\in \{\text{Urban, Suburban, Rural}\}$).
 - **Career & Lifestyle:** `career_field` (10 modalities), `career_ambition` ($\in [0.1, 1.0]$), `chronotype` ($\in [0.0, 1.0]$ representing early bird vs. night owl).
 - **Big Five Personality Dimensions:** `openness`, `extraversion`, `agreeableness`, `conscientiousness` ($\in [0.0, 1.0]$).
 - **Relational Expressiveness:** `spontaneity`, `emotional_expressiveness` ($\in [0.0, 1.0]$), and `love_language` (5 categories).
@@ -41,7 +43,7 @@ Each dyad consists of 13 attributes per individual (prefix `a_` and `b_`):
 
 ## 3. Mathematical Feature Engineering Pipeline
 
-Standard concatenated features $[\mathbf{x}_A, \mathbf{x}_B]$ fail to expose relational dynamics. Cupid AI derives **16 domain-specific interaction features** prior to model ingestion:
+Standard concatenated features $[\mathbf{x}_A, \mathbf{x}_B]$ do not explicitly represent relational dynamics. Cupid derives **17 domain-specific features**: 5 age, education, or categorical agreement features; 8 absolute trait differences; and 4 aggregate distance or harmony features. The saved preprocessor maps each pair to **73 columns**: 20 raw numerical, 17 derived numerical, and 36 one-hot encoded categorical columns.
 
 ### 3.1 Categorical Concordance Indicators
 Binary indicators capture shared environmental and emotional alignments:
@@ -95,13 +97,13 @@ Data leakage occurs when information from outside the training dataset is used t
 1. **One-Hot Encoding:** Applied to 6 categorical features (`a_location`, `b_location`, `a_career_field`, `b_career_field`, `a_love_language`, `b_love_language`) with `handle_unknown='ignore'`.
 2. **Feature Standardization:** Numerical features $\mathbf{z}$ are standardized using parameters computed strictly on training data:
    $$z_i = \frac{x_i - \mu_{\text{train}}}{\sigma_{\text{train}}}$$
-3. **Cross-Validation Fold Isolation:** During Stratified $K$-Fold cross-validation, a dedicated preprocessor instance is re-fitted on each inner training fold, preserving absolute statistical independence.
+3. **Cross-Validation Fold Isolation:** The current training script uses 3-fold stratified cross-validation. A dedicated preprocessor is fitted within each fold's training partition and applied to that fold's validation partition.
 
 ---
 
 ## 5. Supervised Learning Methodology
 
-Four distinct algorithmic families were evaluated to balance interpretability, linear separability, non-linear interaction capacity, and ensemble resilience:
+The saved comparison reports Logistic Regression, Decision Tree, Random Forest, XGBoost, and Tuned XGBoost. The current training script also declares an SVM, but no corresponding SVM result is present in the saved comparison, so no SVM score is reported here.
 
 1. **L2-Regularized Logistic Regression (Linear Baseline):**
    $$P(y=1|\mathbf{x}) = \sigma(\mathbf{w}^T \mathbf{x} + b) = \frac{1}{1 + e^{-(\mathbf{w}^T \mathbf{x} + b)}}$$
@@ -122,18 +124,20 @@ Four distinct algorithmic families were evaluated to balance interpretability, l
    where $g_i = \partial_{\hat{y}^{(t-1)}} \ell(y_i, \hat{y}^{(t-1)})$ and $h_i = \partial_{\hat{y}^{(t-1)}}^2 \ell(y_i, \hat{y}^{(t-1)})$.
 
 ### 5.1 Hyperparameter Tuning Protocol
-Optimization was performed via `RandomizedSearchCV` across a continuous-discrete parameter grid evaluated with 3-fold Stratified CV optimizing the F1-Score:
-- `n_estimators`: $\{100, 150, 200, 250\}$ $\to$ **Selected: 200**
-- `max_depth`: $\{4, 5, 6, 8\}$ $\to$ **Selected: 6**
-- `learning_rate`: $\{0.05, 0.08, 0.10, 0.12\}$ $\to$ **Selected: 0.12**
-- `subsample`: $\{0.7, 0.8, 0.9, 1.0\}$ $\to$ **Selected: 0.9**
-- `colsample_bytree`: $\{0.7, 0.8, 0.9, 1.0\}$ $\to$ **Selected: 0.8**
+The current training code configures `RandomizedSearchCV` with 6 sampled combinations, 3-fold stratified CV, and F1 scoring. Its search space is:
+- `n_estimators`: $\{100, 150, 200\}$
+- `max_depth`: $\{4, 6, 8\}$
+- `learning_rate`: $\{0.03, 0.08, 0.12\}$
+- `subsample`: $\{0.7, 0.8, 0.9\}$
+- `colsample_bytree`: $\{0.7, 0.8, 0.9\}$
+
+The saved model and `results/summary.json` report the selected values `n_estimators=200`, `max_depth=6`, `learning_rate=0.12`, `subsample=0.9`, and `colsample_bytree=0.8`, with a recorded best CV F1 of **0.660766**. The existing `results/tables/tuning_results.csv` does not match this search configuration and is not used here to substantiate the sampled trials.
 
 ---
 
 ## 6. Unsupervised Clustering & Archetype Profiling
 
-Individual personality vectors $\mathbf{p} \in [0, 1]^8$ were clustered using three distinct paradigms to reveal underlying psychological phenotypes:
+Individual personality vectors $\mathbf{p} \in [0, 1]^8$ were explored using three clustering algorithms. Their outputs are descriptive groupings, not validated psychological phenotypes:
 
 ### 6.1 Cluster Validation Metrics
 - **Silhouette Coefficient ($s_i$):**
@@ -143,12 +147,14 @@ Individual personality vectors $\mathbf{p} \in [0, 1]^8$ were clustered using th
 - **Calinski-Harabasz Index ($CH$):**
   $$CH = \frac{\text{Tr}(B_k)}{\text{Tr}(W_k)} \times \frac{N - k}{k - 1}$$
 
-### 6.2 The Four Empirical Archetypes ($k=4$)
-Clustering revealed four stable centroids across 100,000 observations:
+### 6.2 Four Descriptive K-Means Groups ($k=4$)
+The clustering script samples 15,000 Partner A profiles from the dataset. The saved K-Means result assigns them to four groups, but the recorded silhouette score (0.0851) indicates weak separation. The groups are therefore exploratory descriptions, not evidence of four clearly distinct or stable population types. The recorded cluster shares are:
 1. **Archetype 0 — The Grounded Stabilizers (23.3%):** Prominent Agreeableness ($0.68$) and Conscientiousness ($0.45$). Characterized by reliability, empathy, and preference for relationship security.
 2. **Archetype 1 — The Dynamic Visionaries (25.7%):** High Openness ($0.47$), Extraversion ($0.65$), and Career Ambition ($0.49$). Forward-looking and goal-oriented.
 3. **Archetype 2 — The Spontaneous Socializers (25.9%):** High Spontaneity ($0.44$) and Extraversion ($0.35$ relative baseline). Expressive, present-focused, and socially vibrant.
 4. **Archetype 3 — The Independent Thinkers (25.1%):** Introverted depth ($0.61$), analytical focus, and deliberate pacing.
+
+Ward clustering has a recorded silhouette score of 0.0277. DBSCAN finds one cluster and 23 noise points (0.15%); its clustering metrics are undefined for a single cluster. These scores do not support a claim of strong separation.
 
 ---
 
@@ -173,3 +179,10 @@ $$\phi_j = \sum_{\mathcal{S} \subseteq \mathcal{F} \setminus \{j\}} \frac{|\math
 2. **Leakage Immunity:** Strict isolation between parameter fitting and evaluation spaces.
 3. **Multi-Faceted Evaluation:** Metrics balance threshold-dependent criteria (Accuracy, Precision, Recall, F1) and rank-order discrimination (ROC-AUC, PR-AUC).
 4. **Algorithmic Transparency:** Direct translation of tree decisions into human-interpretable psychometric insights via SHAP values.
+
+## Related project documents
+
+- [Dataset documentation](DATASET_DOCUMENTATION.md)
+- [Evaluation verification report](EVALUATION_REPORT.md)
+- [Recorded experimental results](../EXPERIMENTAL_RESULTS.md)
+- [Project overview](../README.md)
