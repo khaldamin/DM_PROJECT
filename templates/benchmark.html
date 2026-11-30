@@ -144,18 +144,20 @@
                         <th>Recall</th>
                         <th>F1-Score</th>
                         <th>ROC-AUC</th>
+                        <th>Statut de vérification</th>
                     </tr>
                 </thead>
 
                 <tbody>
                     {% for model in models %}
-                    <tr class="{% if model.Model == 'XGBoost' %}best{% endif %}">
+                    <tr class="{% if model.Model == summary.best_model %}best{% endif %}">
                         <td>{{ model.Model }}</td>
                         <td>{{ "%.2f"|format(model.Accuracy * 100) }}%</td>
                         <td>{{ "%.2f"|format(model.Precision * 100) }}%</td>
                         <td>{{ "%.2f"|format(model.Recall * 100) }}%</td>
                         <td>{{ "%.2f"|format(model['F1-Score'] * 100) }}%</td>
                         <td>{{ "%.2f"|format(model['ROC-AUC'] * 100) }}%</td>
+                        <td>{{ model.verification_status }}</td>
                     </tr>
                     {% endfor %}
                 </tbody>
@@ -169,7 +171,7 @@
     </div>
 
     <div class="card">
-        <h2>Paramètres optimisés de XGBoost</h2>
+        <h2>Paramètres optimisés de {{ summary.best_model }}</h2>
 
         <div class="params">
             {% for name, value in summary.best_params.items() %}

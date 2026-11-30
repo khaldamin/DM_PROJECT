@@ -149,8 +149,10 @@ sequenceDiagram
 | `GET` | `/archetypes` | Serves Personality Archetype Explorer & Quiz | None | HTML document (`templates/archetypes.html`) |
 | `POST` | `/api/predict` | Computes compatibility prediction, longevity, and SHAP drivers | JSON payload with 26 dyadic profile attributes | `{"success": true, "compatibility_score": 88.5, "compatible": 1, "estimated_longevity_months": 84, "archetype_a": {...}, "xai_breakdown": {...}}` |
 | `GET` | `/api/health` | Service health status and artifact verification | None | `{"status": "healthy", "model_loaded": true, "preprocessor_loaded": true}` |
-| `GET` | `/api/model-info` | Returns model hyperparameters and benchmark test metrics | None | `{"model_name": "Tuned XGBoost", "metrics": {...}, "best_params": {...}}` |
-| `GET` | `/api/model-comparison` | Comparative metrics across all 5 evaluated algorithms | None | `{"models": [{"Model": "XGBoost", "Accuracy": 0.7265, ...}]}` |
+| `GET` | `/api/model-info` | Returns the best model metadata and test metrics from the canonical `results/summary.json` | None | `{"best_model": "Tuned XGBoost", "metrics": {...}, "best_params": {...}}` |
+| `GET` | `/api/model-comparison` | Returns the rows from canonical `results/model_comparison.csv`, plus each row's verification status; unavailable or invalid files return an explicit error (503) | None | `{"success": true, "models": [{"Model": "Tuned XGBoost", "independently_re_evaluated": true, "verification_status": "..."}]}` |
+
+`/api/model-info` reads and validates only `results/summary.json` through `load_benchmark_summary()` in `src/benchmark_data.py`; it remains available when the comparison CSV is missing. `/benchmark` and `/api/model-comparison` use `load_benchmark_data()`, which reads the canonical root `results/model_comparison.csv` and reuses the summary loader to identify the best model. All paths are anchored to the repository root rather than the process working directory. The best-model row is labeled as re-evaluated; the other stored comparison rows are labeled as not independently re-evaluated. The dashboard fetches the APIs and renders its KPI values, comparison table, ROC-AUC chart, and best-model parameters from their responses; API failures are shown as unavailable data instead of leaving loading placeholders.
 | `GET` | `/api/archetypes` | Centroids, names, and trait distributions for all 4 archetypes | None | `{"archetypes": [{"id": 0, "name": "...", "traits": {...}}]}` |
 
 ---

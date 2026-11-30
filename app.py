@@ -7,6 +7,7 @@ import shap
 from flask import Flask, jsonify, render_template, request
 
 from src.data.preprocessing import CupidDataPreprocessor
+from src.benchmark_data import load_benchmark_data, load_benchmark_summary
 from src.models import (
     BaseModel,
     CupidXGBoost,
@@ -653,23 +654,10 @@ def statistics():
 
 @app.route('/benchmark')
 def benchmark():
-    results_path = os.path.join(
-        app.root_path, 'results', 'model_comparison.csv'
-    )
-    summary_path = os.path.join(
-        app.root_path, 'results', 'summary.json'
-    )
-
-    # Charger les résultats des modèles
-    models_df = pd.read_csv(results_path)
-
-    # Convertir les résultats en dictionnaire
-    models = models_df.to_dict(orient='records')
-
-    # Charger les résultats du meilleur modèle optimisé
-    with open(summary_path, 'r', encoding='utf-8') as file:
-        summary = json.load(file)
-
+    try:
+        models, summary = load_benchmark_data(app.root_path)
+    except (OSError, ValueError) as exc:
+        return jsonify({"success": False, "error": str(exc)}), 503
     return render_template(
         'benchmark.html',
         models=models,
@@ -795,23 +783,15 @@ def health():
 @app.route('/api/model-info', methods=['GET'])
 def model_info():
     """Return metadata about the best trained model from results/summary.json."""
-    summary_path = os.path.join("results", "summary.json")
-    if not os.path.exists(summary_path):
-        return jsonify({
-            "best_model": None,
-            "metrics": {},
-            "note": "summary.json not found — run training pipeline first.",
-        })
     try:
-        with open(summary_path, "r", encoding="utf-8") as fh:
-            summary = json.load(fh)
+        summary = load_benchmark_summary(app.root_path)
         return jsonify(summary)
     except Exception as exc:
         return jsonify({
             "best_model": None,
             "metrics": {},
             "error": f"Could not read summary.json: {exc}",
-        }), 500
+        }), 503
 
 
 @app.route('/api/predict', methods=['POST'])
