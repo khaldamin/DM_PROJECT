@@ -59,28 +59,28 @@
         <section class="metrics-grid">
             <div class="glass-card metric-card">
                 <div class="metric-label">Hold-out ROC-AUC</div>
-                <div class="metric-val" id="val_roc_auc">0.7969</div>
-                <div class="metric-sub">+29.7% vs Random Guessing</div>
+                <div class="metric-val" id="val_roc_auc">—</div>
+                <div class="metric-sub"><span class="verified-model-name">Chargement…</span>, réévalué</div>
             </div>
             <div class="glass-card metric-card">
                 <div class="metric-label">Accuracy Score</div>
-                <div class="metric-val" id="val_accuracy">72.65%</div>
-                <div class="metric-sub">20,000 Verified Test Pairs</div>
+                <div class="metric-val" id="val_accuracy">—</div>
+                <div class="metric-sub"><span class="verified-model-name">Chargement…</span>, réévalué</div>
             </div>
             <div class="glass-card metric-card">
                 <div class="metric-label">F1-Score</div>
-                <div class="metric-val" id="val_f1">66.18%</div>
-                <div class="metric-sub">Harmonic Mean Precision/Recall</div>
+                <div class="metric-val" id="val_f1">—</div>
+                <div class="metric-sub"><span class="verified-model-name">Chargement…</span>, réévalué</div>
             </div>
             <div class="glass-card metric-card">
-                <div class="metric-label">3-Fold Cross-Val F1</div>
-                <div class="metric-val" id="val_cv_f1">66.08%</div>
-                <div class="metric-sub">&plusmn; 0.24% Fold Stability</div>
+                <div class="metric-label">Precision</div>
+                <div class="metric-val" id="val_precision">—</div>
+                <div class="metric-sub"><span class="verified-model-name">Chargement…</span>, réévalué</div>
             </div>
             <div class="glass-card metric-card">
-                <div class="metric-label">Dataset Scale</div>
-                <div class="metric-val">100k</div>
-                <div class="metric-sub">80k Train / 20k Test Split</div>
+                <div class="metric-label">Recall</div>
+                <div class="metric-val" id="val_recall">—</div>
+                <div class="metric-sub"><span class="verified-model-name">Chargement…</span>, réévalué</div>
             </div>
         </section>
 
@@ -88,24 +88,17 @@
         <section class="charts-row">
             <div class="glass-card">
                 <h3><i class="fa-solid fa-scale-balanced"></i> Model Benchmark Comparison (ROC-AUC)</h3>
-                <p style="font-size:0.85rem; color:rgba(255,255,255,0.6); margin-bottom:1rem;">Discriminative ability across 5 evaluated algorithmic paradigms.</p>
+                <p style="font-size:0.85rem; color:rgba(255,255,255,0.6); margin-bottom:1rem;">Les lignes historiques sont indiquées comme non réévaluées indépendamment.</p>
                 <div class="canvas-box">
                     <canvas id="modelComparisonChart"></canvas>
                 </div>
             </div>
 
-            <div class="glass-card">
-                <h3><i class="fa-solid fa-pie-chart"></i> Personality Archetype Population</h3>
-                <p style="font-size:0.85rem; color:rgba(255,255,255,0.6); margin-bottom:1rem;">K-Means clustering distribution across 8 Big 5 dimensions.</p>
-                <div class="canvas-box">
-                    <canvas id="archetypeDistributionChart"></canvas>
-                </div>
-            </div>
         </section>
 
         <!-- Benchmark Data Table -->
         <section class="glass-card" style="margin-bottom: 2.5rem;">
-            <h3><i class="fa-solid fa-table-list"></i> Exhaustive Model Benchmark (20,000 Test Pairs)</h3>
+            <h3><i class="fa-solid fa-table-list"></i> Comparaison enregistrée des modèles</h3>
             <div style="overflow-x: auto;">
                 <table class="data-table">
                     <thead>
@@ -119,52 +112,8 @@
                             <th>Status</th>
                         </tr>
                     </thead>
-                    <tbody>
-                        <tr>
-                            <td><strong>Tuned XGBoost (RandomizedSearchCV)</strong></td>
-                            <td>72.65%</td>
-                            <td>70.42%</td>
-                            <td>62.42%</td>
-                            <td>66.18%</td>
-                            <td>0.7969</td>
-                            <td><span class="badge-best">Champion Model</span></td>
-                        </tr>
-                        <tr>
-                            <td>XGBoost (Baseline)</td>
-                            <td>72.41%</td>
-                            <td>70.16%</td>
-                            <td>62.06%</td>
-                            <td>65.86%</td>
-                            <td>0.7960</td>
-                            <td><span style="color:rgba(255,255,255,0.5);">Ensemble</span></td>
-                        </tr>
-                        <tr>
-                            <td>L2 Logistic Regression</td>
-                            <td>72.35%</td>
-                            <td>70.13%</td>
-                            <td>61.86%</td>
-                            <td>65.74%</td>
-                            <td>0.7934</td>
-                            <td><span style="color:rgba(255,255,255,0.5);">Linear Baseline</span></td>
-                        </tr>
-                        <tr>
-                            <td>Random Forest (100 Trees)</td>
-                            <td>71.68%</td>
-                            <td>69.91%</td>
-                            <td>59.58%</td>
-                            <td>64.34%</td>
-                            <td>0.7882</td>
-                            <td><span style="color:rgba(255,255,255,0.5);">Bagging Ensemble</span></td>
-                        </tr>
-                        <tr>
-                            <td>Decision Tree (Depth=12)</td>
-                            <td>68.68%</td>
-                            <td>65.77%</td>
-                            <td>56.23%</td>
-                            <td>60.62%</td>
-                            <td>0.7253</td>
-                            <td><span style="color:rgba(255,255,255,0.5);">Single Tree</span></td>
-                        </tr>
+                    <tbody id="modelComparisonRows">
+                        <tr><td colspan="7" role="status">Chargement des résultats…</td></tr>
                     </tbody>
                 </table>
             </div>
@@ -172,33 +121,8 @@
 
         <!-- Hyperparameters & Pipeline Configuration -->
         <section class="glass-card" style="margin-bottom: 2.5rem;">
-            <h3><i class="fa-solid fa-sliders"></i> Champion Model Hyperparameters (Tuned XGBoost)</h3>
-            <div class="config-grid">
-                <div class="config-item">
-                    <div class="config-name">Estimators (Trees)</div>
-                    <div class="config-val">200</div>
-                </div>
-                <div class="config-item">
-                    <div class="config-name">Maximum Depth</div>
-                    <div class="config-val">6</div>
-                </div>
-                <div class="config-item">
-                    <div class="config-name">Learning Rate (&eta;)</div>
-                    <div class="config-val">0.12</div>
-                </div>
-                <div class="config-item">
-                    <div class="config-name">Row Subsample</div>
-                    <div class="config-val">0.90</div>
-                </div>
-                <div class="config-item">
-                    <div class="config-name">Column Subsample</div>
-                    <div class="config-val">0.80</div>
-                </div>
-                <div class="config-item">
-                    <div class="config-name">Objective</div>
-                    <div class="config-val" style="font-size:0.95rem;">binary:logistic</div>
-                </div>
-            </div>
+            <h3><i class="fa-solid fa-sliders"></i> Paramètres du <span class="verified-model-name">modèle principal</span></h3>
+            <div class="config-grid" id="bestModelParams"><p>Chargement des paramètres…</p></div>
         </section>
     </div>
 

@@ -5,7 +5,7 @@
 ![XGBoost](https://img.shields.io/badge/XGBoost-tuned-green)
 ![SHAP](https://img.shields.io/badge/XAI-SHAP-purple)
 ![Flask](https://img.shields.io/badge/Flask-web--app-lightgrey?logo=flask)
-![Tests](https://img.shields.io/badge/tests-76%2F76%20passing-brightgreen)
+![Tests](https://img.shields.io/badge/tests-76%20test%20functions-blue)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 
 > **Can machine learning predict romantic compatibility and segment human temperaments?**  
@@ -27,7 +27,7 @@
 - [Web Application (Flask API)](#-web-application-flask-api)
 - [Installation & Quickstart](#-installation--quickstart)
 - [Running Tests](#-running-tests)
-- [Guided Notebooks (01 to 08)](#-guided-notebooks-01-to-08)
+- [Guided Notebooks (01 to 07)](#-guided-notebooks-01-to-07)
 - [Soutenance & Presentation](#-soutenance--presentation)
 
 ---
@@ -35,8 +35,8 @@
 ## 🌟 Overview & Architecture
 
 Cupid AI provides a dual-engine architecture:
-1. **Supervised Prediction Engine**: A tuned gradient-boosted decision tree pipeline (XGBoost) achieving an **ROC-AUC of 0.7969** and **72.65% Accuracy** on 100,000 profile pairs.
-2. **Unsupervised Profiling Engine**: Multi-algorithmic segmentation (K-Means, Ward Hierarchical, DBSCAN) discovering **4 distinct personality archetypes** across multidimensional psychological traits.
+1. **Supervised Prediction Engine**: The saved Tuned XGBoost pipeline achieves an **ROC-AUC of 0.796871** and **72.645% Accuracy** on the 20,000-row hold-out test set.
+2. **Unsupervised Profiling Engine**: Exploratory segmentation of a 15,000-profile sample with K-Means, Ward Hierarchical, and DBSCAN. The four K-Means groups are descriptive; the recorded silhouette score indicates weak separation.
 3. **Explainable AI Layer (SHAP)**: Global feature attribution and local waterfall explanations explaining *why* a couple is compatible or incompatible.
 4. **Production Web Application**: Interactive Glassmorphism UI built on Flask with real-time prediction, health checks, and metadata endpoints.
 
@@ -60,7 +60,6 @@ DM_PROJECT/
 │   ├── 05_random_forest.ipynb               # Random Forest ensemble
 │   ├── 06_xgboost.ipynb                     # XGBoost gradient boosting
 │   ├── 07_evaluation_tuning.ipynb           # RandomizedSearchCV & CV
-│   └── 08_clustering.ipynb                  # Unsupervised learning & K-Means/DBSCAN
 ├── src/
 │   ├── data/
 │   │   └── preprocessing.py                 # CupidDataPreprocessor pipeline
@@ -87,10 +86,9 @@ DM_PROJECT/
 │   ├── summary.json                         # Best params and evaluation metrics
 │   ├── figures/                             # Visualizations (ROC, SHAP, Heatmaps, PCA...)
 │   └── tables/                              # Evaluation CSVs (Comparison, Affinity...)
+├── docs/                                    # Dataset, methodology, and evaluation documentation
 ├── static/ & templates/                     # Flask Glassmorphism Frontend (HTML, CSS, JS)
-├── tests/                                   # Pytest Unit & Integration Suite (63 tests)
-├── slides_soutenance.md                     # Oral presentation slides & defense guide
-├── rapport_final.md                         # Full academic report (12 chapters)
+├── tests/                                   # Pytest unit and integration suite (76 test functions)
 └── app.py                                   # Flask web application server
 ```
 
@@ -98,11 +96,11 @@ DM_PROJECT/
 
 ## 📊 Data Description
 
-The dataset comprises **100,000 synthetic dating profile pairs** modeled after OkCupid-style questionnaires. Each record contains pairwise attributes for **Partner A** and **Partner B**:
+The dataset comprises **100,000 synthetic dating profile pairs** modeled after OkCupid-style questionnaires. The target is not balanced: `compatible=0` occurs 57,119 times (57.119%) and `compatible=1` occurs 42,881 times (42.881%). Each record contains pairwise attributes for **Partner A** and **Partner B**:
 
 | Feature Category | Variable Names | Description |
 |---|---|---|
-| **Demographics** | `a_age`, `b_age`, `a_education`, `b_education`, `a_location`, `b_location` | Age, education degree level (1-4), city |
+| **Demographics** | `a_age`, `b_age`, `a_education`, `b_education`, `a_location`, `b_location` | Observed ages 18-55; education codes 1-5; city |
 | **Big 5 Traits** | `openness`, `extraversion`, `agreeableness`, `conscientiousness` | Core psychological dimensions on standardized scales |
 | **Lifestyle & Habits** | `chronotype`, `spontaneity`, `emotional_expressiveness`, `career_ambition`, `career_field`, `love_language` | Circadian rhythm, planning style, communication style, industry |
 | **Targets** | `compatible` (binary 0/1), `compatibility_score` (0-100), `relationship_longevity_months` | Primary classification target and relational longevity |
@@ -111,7 +109,7 @@ The dataset comprises **100,000 synthetic dating profile pairs** modeled after O
 
 ## ⚙️ Feature Engineering Pipeline
 
-To capture inter-partner chemistry, `CupidDataPreprocessor` engineers **16 interaction and distance features** prior to model fitting:
+To capture inter-partner differences and concordance, `CupidDataPreprocessor` engineers **17 derived features** before model fitting. The fitted preprocessor produces 73 columns in total: 20 raw numeric columns, 17 derived numeric columns, and 36 one-hot columns from six categorical inputs.
 
 | Feature Name | Calculation / Concept | Meaning |
 |---|---|---|
@@ -130,7 +128,7 @@ To capture inter-partner chemistry, `CupidDataPreprocessor` engineers **16 inter
 
 ## 🤖 Supervised Learning Models
 
-Five configurations were benchmarked on a stratified 80% train / 20% test split:
+The saved comparison artifact contains five reported configurations evaluated on a stratified 80% train / 20% test split. The current training script also declares an SVM, but the saved comparison contains no SVM result; it is therefore not included below.
 
 1. **Logistic Regression**: Linear baseline with $L_2$ regularization.
 2. **Decision Tree**: Non-linear tree classifier (`max_depth=12`, `min_samples_split=10`).
@@ -153,14 +151,14 @@ Five configurations were benchmarked on a stratified 80% train / 20% test split:
 
 ## 📈 Results & Benchmark
 
-Evaluation on the hold-out test set ($N=20,000$):
+Evaluation on the hold-out test set ($N=20,000$). The Tuned XGBoost row was independently re-evaluated from the saved model, preprocessor, and existing stratified split. The other rows below are copied from `results/model_comparison.csv`; they were not independently re-evaluated for this documentation update.
 
 | Model | Accuracy | Precision | Recall | F1-Score | ROC-AUC |
 |---|:---:|:---:|:---:|:---:|:---:|
-| Logistic Regression | 0.6821 | 0.6453 | 0.5912 | 0.6170 | 0.7312 |
-| Decision Tree | 0.5866 | 0.5172 | 0.5391 | 0.5279 | 0.6032 |
-| Random Forest | 0.7045 | 0.6821 | 0.6201 | 0.6495 | 0.7721 |
-| XGBoost | 0.7138 | 0.6934 | 0.6388 | 0.6650 | 0.7891 |
+| Logistic Regression | 0.7235 | 0.7013 | 0.6186 | 0.6574 | 0.7934 |
+| Decision Tree | 0.6868 | 0.6577 | 0.5623 | 0.6062 | 0.7253 |
+| Random Forest | 0.7168 | 0.6991 | 0.5958 | 0.6434 | 0.7882 |
+| XGBoost | 0.7241 | 0.7016 | 0.6206 | 0.6586 | 0.7960 |
 | **Tuned XGBoost** 🏆 | **0.7265** | **0.7042** | **0.6242** | **0.6618** | **0.7969** |
 
 ---
@@ -183,15 +181,19 @@ python src/run_shap_analysis.py
 
 User profile segmentation across 8 personality and lifestyle dimensions:
 
-1. **K-Means**: Selection of optimal $k=4$ via the **Elbow Method (WCSS)** and **Silhouette Analysis** across $k \in [2, 8]$.
+1. **K-Means**: The script compares $k \in [2, 8]$ and records a $k=4$ solution. Its silhouette score is **0.0851**, indicating weak separation rather than clearly distinct groups.
 2. **Hierarchical Agglomerative Clustering**: Bottom-up merging with **Ward linkage** and dendrogram cut-off visualization.
-3. **DBSCAN**: Density-based spatial clustering with $k$-distance knee analysis ($\epsilon=1.85, \text{min\_samples}=25$), identifying dense clusters while isolating genuine outlier/noise profiles ($0.15\%$).
+3. **DBSCAN**: Density-based clustering with $k$-distance analysis. The recorded run finds one cluster and 23 noise points (0.15% of the 15,000-profile sample), so it does not provide a multi-cluster segmentation.
 
-### 👥 The 4 Personality Archetypes:
-- **Arch. 0 — The Grounded Stabilizers (23.3%)**: High Agreeableness & Conscientiousness. Reliable, structured.
-- **Arch. 1 — The Dynamic Visionaries (25.7%)**: High Openness, Extraversion & Career Ambition.
-- **Arch. 2 — The Spontaneous Socializers (25.9%)**: High Spontaneity & Extraversion. Fun-loving and expressive.
-- **Arch. 3 — The Independent Thinkers (25.1%)**: Analytical, quiet, high focus and introverted depth.
+The clustering run samples **15,000 Partner A profiles**. Ward clustering has a recorded silhouette score of **0.0277**. These results support exploratory descriptions only, not claims of strong or stable archetype separation.
+
+### 👥 Descriptive K-Means Labels:
+- **Group 0 — Grounded Stabilizers (23.3%)**
+- **Group 1 — Dynamic Visionaries (25.7%)**
+- **Group 2 — Spontaneous Socializers (25.9%)**
+- **Group 3 — Independent Thinkers (25.1%)**
+
+These labels are informal descriptions of the recorded centroids. Given the weak silhouette scores, they should not be treated as validated personality types.
 
 Run clustering:
 ```bash
@@ -206,12 +208,12 @@ Cupid bridges unsupervised clustering and supervised matchmaking by evaluating t
 
 | Partner A \ Partner B | 0. Grounded Stabilizers | 1. Dynamic Visionaries | 2. Spontaneous Socializers | 3. Independent Thinkers |
 |---|:---:|:---:|:---:|:---:|
-| **0. Grounded Stabilizers** | **49.0%** | 40.5% | 42.7% | 37.4% |
-| **1. Dynamic Visionaries** | 40.5% | 41.2% | 43.1% | 40.1% |
-| **2. Spontaneous Socializers** | 42.7% | 43.1% | **46.8%** | 39.4% |
-| **3. Independent Thinkers** | 37.4% | 40.1% | 39.4% | **51.3%** 🏆 |
+| **0. Grounded Stabilizers** | **49.05%** | 41.20% | 42.60% | 39.76% |
+| **1. Dynamic Visionaries** | 40.49% | **49.68%** | 42.73% | 40.12% |
+| **2. Spontaneous Socializers** | 42.67% | 42.80% | **49.13%** | 39.35% |
+| **3. Independent Thinkers** | 37.43% | 39.19% | 38.49% | **51.29%** 🏆 |
 
-Heatmaps are available in `results/figures/clustering_archetype_affinity_heatmap.png`.
+These recorded rates are stored in `results/tables/archetype_affinity_matrix.csv` and come from a separate full-dataset clustering script. They describe the synthetic labels in this dataset and are not independently recomputed here or generalized to real populations. Heatmaps are available in `results/figures/clustering_archetype_affinity_heatmap.png`.
 
 ---
 
@@ -233,8 +235,8 @@ The Flask web app exposes an interactive Glassmorphism UI and a REST API:
 git clone https://github.com/khaldamin/DM_PROJECT.git
 cd DM_PROJECT
 
-# 2. Install requirements
-pip install -r requirement.txt
+# 2. Install dependencies
+# No dependency manifest is currently included in the repository.
 
 # 3. Launch Flask Web Application
 python app.py
@@ -250,7 +252,7 @@ python src/train_and_evaluate.py
 
 ## 🧪 Running Tests
 
-The test suite contains **36 unit and integration tests** verifying:
+The repository contains **76 test functions** across unit and integration modules. Their current pass status was not checked during this documentation update. The tests cover:
 - Prevention of data leakage during scaling and encoding
 - Stratified cross-validation fold preprocessor isolation
 - Flask API contract, error handling, and health endpoints
@@ -261,14 +263,9 @@ The test suite contains **36 unit and integration tests** verifying:
 python -m pytest tests/ -v
 ```
 
-Output:
-```text
-======================= 36 passed, 13 warnings in 7.94s =======================
-```
-
 ---
 
-## 📓 Guided Notebooks (01 to 08)
+## 📓 Guided Notebooks (01 to 07)
 
 | Notebook | Topic |
 |---|---|
@@ -279,17 +276,9 @@ Output:
 | `05_random_forest.ipynb` | Bagging ensemble, out-of-bag validation, feature importance |
 | `06_xgboost.ipynb` | Gradient boosted decision trees |
 | `07_evaluation_tuning.ipynb` | RandomizedSearchCV, Stratified K-Fold, ROC/PR curves |
-| `08_clustering.ipynb` | Unsupervised profiling: K-Means (Elbow/Silhouette), Dendrogram, DBSCAN |
 
 ---
 
 ## 🎤 Soutenance & Presentation
 
-A complete defense slide deck is provided in [`slides_soutenance.md`](file:///c:/Users/ENPEI/Desktop/Nouveau%20dossier/DM_PROJECT/slides_soutenance.md), covering:
-1. Problem statement & objectives
-2. Data exploration & preprocessing
-3. Model comparison & tuning results
-4. Unsupervised clustering & archetypes
-5. SHAP explainability demo
-6. Web app architecture & live demonstration
-7. Limitations, ethical considerations & conclusion
+No slide deck is currently present in the repository. The dataset and methodology are documented in [`DATASET_DOCUMENTATION.md`](docs/DATASET_DOCUMENTATION.md) and [`ENHANCED_METHODOLOGY.md`](docs/ENHANCED_METHODOLOGY.md); model results and their limitations are summarized in [`EXPERIMENTAL_RESULTS.md`](EXPERIMENTAL_RESULTS.md) and [`EVALUATION_REPORT.md`](docs/EVALUATION_REPORT.md).

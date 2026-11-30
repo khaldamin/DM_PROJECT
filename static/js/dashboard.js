@@ -4,39 +4,136 @@
  */
 
 document.addEventListener('DOMContentLoaded', () => {
-    initModelComparisonChart();
-    initArchetypePieChart();
-    fetchModelMetadata();
+    loadBenchmarkDashboard();
 });
 
-/**
- * Fetch dynamic model metadata from /api/model-info if available.
- */
-function fetchModelMetadata() {
-    fetch('/api/model-info')
-        .then(res => res.json())
-        .then(data => {
-            if (data && data.metrics) {
-                if (data.metrics['ROC-AUC']) {
-                    document.getElementById('val_roc_auc').innerText = Number(data.metrics['ROC-AUC']).toFixed(4);
-                }
-                if (data.metrics['Accuracy']) {
-                    document.getElementById('val_accuracy').innerText = (Number(data.metrics['Accuracy']) * 100).toFixed(2) + '%';
-                }
-                if (data.metrics['F1-Score']) {
-                    document.getElementById('val_f1').innerText = (Number(data.metrics['F1-Score']) * 100).toFixed(2) + '%';
-                }
-            }
-        })
-        .catch(err => {
-            console.log('Using static benchmark metrics:', err);
-        });
+async function loadBenchmarkDashboard() {
+    const [infoResult, comparisonResult] = await Promise.allSettled([
+        fetchBenchmarkApi('/api/model-info'),
+        fetchBenchmarkApi('/api/model-comparison')
+    ]);
+
+    let bestModel = null;
+    if (infoResult.status === 'fulfilled') {
+        bestModel = infoResult.value.best_model;
+        renderModelInfo(infoResult.value);
+    } else {
+        showModelInfoError(infoResult.reason);
+    }
+
+    if (comparisonResult.status === 'fulfilled') {
+        renderComparison(comparisonResult.value.models || [], bestModel);
+    } else {
+        showComparisonError(comparisonResult.reason);
+    }
 }
 
-/**
- * Renders Horizontal Bar Chart comparing 5 models on ROC-AUC via HTML5 Canvas.
- */
-function initModelComparisonChart() {
+async function fetchBenchmarkApi(url) {
+    const response = await fetch(url);
+    let data;
+    try {
+        data = await response.json();
+    } catch (_error) {
+        throw new Error(`${url} a renvoyé une réponse illisible.`);
+    }
+    if (!response.ok || data.success === false) {
+        throw new Error(data.error || `Échec de la requête ${url} (${response.status}).`);
+    }
+    return data;
+}
+
+function showModelInfoError(error) {
+    const message = error instanceof Error ? error.message : 'Résumé du modèle indisponible.';
+    document.querySelectorAll('.metric-val').forEach(element => {
+        element.textContent = 'Indisponible';
+    });
+    document.querySelectorAll('.verified-model-name').forEach(element => {
+        element.textContent = 'Indisponible';
+    });
+    const params = document.getElementById('bestModelParams');
+    if (params) params.textContent = `Paramètres indisponibles : ${message}`;
+}
+
+function showComparisonError(error) {
+    const message = error instanceof Error ? error.message : 'Comparaison indisponible.';
+    const rows = document.getElementById('modelComparisonRows');
+    if (rows) rows.innerHTML = `<tr><td colspan="7" role="alert">${escapeHtml(message)}</td></tr>`;
+    const chart = document.getElementById('modelComparisonChart');
+    if (chart) chart.setAttribute('aria-label', message);
+}
+
+function renderModelInfo(info) {
+    const metrics = info.metrics || {};
+    const percentKeys = ['Accuracy', 'Precision', 'Recall', 'F1-Score'];
+    const ids = {
+        'ROC-AUC': 'val_roc_auc', Accuracy: 'val_accuracy',
+        Precision: 'val_precision', Recall: 'val_recall', 'F1-Score': 'val_f1'
+    };
+    Object.entries(ids).forEach(([metric, id]) => {
+        const element = document.getElementById(id);
+        if (element && Number.isFinite(Number(metrics[metric]))) {
+            element.textContent = percentKeys.includes(metric)
+                ? `${(Number(metrics[metric]) * 100).toFixed(2)}%`
+                : Number(metrics[metric]).toFixed(4);
+        }
+    });
+    document.querySelectorAll('.verified-model-name').forEach(element => {
+        element.textContent = info.best_model || 'Modèle principal';
+    });
+    const params = document.getElementById('bestModelParams');
+    if (params) {
+        params.replaceChildren();
+        Object.entries(info.best_params || {}).forEach(([name, value]) => {
+            const item = document.createElement('div');
+            item.className = 'config-item';
+            const label = document.createElement('div');
+            label.className = 'config-name';
+            label.textContent = name;
+            const val = document.createElement('div');
+            val.className = 'config-val';
+            val.textContent = String(value);
+            item.append(label, val);
+            params.append(item);
+        });
+    }
+}
+
+function renderComparison(models, bestModel) {
+    const tbody = document.getElementById('modelComparisonRows');
+    if (!tbody) return;
+    bestModel = bestModel || models.find(model => model.independently_re_evaluated)?.Model;
+    tbody.replaceChildren();
+    models.forEach(model => {
+        const isBest = model.Model === bestModel;
+        const tr = document.createElement('tr');
+        if (isBest) tr.className = 'best';
+        const values = [
+            model.Model,
+            `${(Number(model.Accuracy) * 100).toFixed(2)}%`,
+            `${(Number(model.Precision) * 100).toFixed(2)}%`,
+            `${(Number(model.Recall) * 100).toFixed(2)}%`,
+            `${(Number(model['F1-Score']) * 100).toFixed(2)}%`,
+            Number(model['ROC-AUC']).toFixed(4),
+            model.independently_re_evaluated
+                ? 'Réévalué depuis le modèle sauvegardé'
+                : 'Valeur enregistrée ; non réévaluée indépendamment'
+        ];
+        values.forEach((value, index) => {
+            const td = document.createElement('td');
+            td.textContent = value;
+            if (index === 0 && isBest) {
+                const strong = document.createElement('strong');
+                strong.textContent = `${value} (meilleur modèle)`;
+                td.replaceChildren(strong);
+            }
+            tr.append(td);
+        });
+        tbody.append(tr);
+    });
+    drawModelComparisonChart(models, bestModel);
+}
+
+function drawModelComparisonChart(models, bestModel) {
     const canvas = document.getElementById('modelComparisonChart');
     if (!canvas) return;
 
@@ -48,14 +145,6 @@ function initModelComparisonChart() {
     canvas.height = rect.height * dpr;
     ctx.scale(dpr, dpr);
 
-    const models = [
-        { name: "Tuned XGBoost", score: 0.7969, highlight: true },
-        { name: "XGBoost", score: 0.7960, highlight: false },
-        { name: "Logistic Reg.", score: 0.7934, highlight: false },
-        { name: "Random Forest", score: 0.7882, highlight: false },
-        { name: "Decision Tree", score: 0.7253, highlight: false }
-    ];
-
     const width = rect.width;
     const height = rect.height;
     const paddingLeft = 110;
@@ -65,7 +154,8 @@ function initModelComparisonChart() {
 
     ctx.clearRect(0, 0, width, height);
 
-    models.forEach((m, i) => {
+    models.forEach((model, i) => {
+        const m = { name: model.Model, score: Number(model['ROC-AUC']), highlight: model.Model === bestModel };
         const y = gap + i * (barHeight + gap);
         const maxScore = 0.85;
         const barWidth = ((m.score - 0.65) / (maxScore - 0.65)) * (width - paddingLeft - paddingRight);
@@ -101,69 +191,12 @@ function initModelComparisonChart() {
         ctx.fillStyle = m.highlight ? "#ff7eb3" : "#ffffff";
         ctx.font = "bold 12px 'Outfit', sans-serif";
         ctx.textAlign = "left";
-        ctx.fillText(m.score.toFixed(4), paddingLeft + barWidth + 8, y + barHeight / 2);
+        ctx.fillText(m.score.toFixed(4), Math.min(paddingLeft + barWidth + 8, width - paddingRight + 8), y + barHeight / 2);
     });
 }
 
-/**
- * Renders Donut/Pie Chart of Archetype Population via HTML5 Canvas.
- */
-function initArchetypePieChart() {
-    const canvas = document.getElementById('archetypeDistributionChart');
-    if (!canvas) return;
-
-    const ctx = canvas.getContext('2d');
-    const dpr = window.devicePixelRatio || 1;
-    const rect = canvas.getBoundingClientRect();
-
-    canvas.width = rect.width * dpr;
-    canvas.height = rect.height * dpr;
-    ctx.scale(dpr, dpr);
-
-    const slices = [
-        { label: "Grounded Stabilizers", value: 23.3, color: "#27ae60" },
-        { label: "Dynamic Visionaries", value: 25.7, color: "#8e44ad" },
-        { label: "Spontaneous Socializers", value: 25.9, color: "#d35400" },
-        { label: "Independent Thinkers", value: 25.1, color: "#2980b9" }
-    ];
-
-    const centerX = rect.width * 0.35;
-    const centerY = rect.height * 0.5;
-    const radius = Math.min(centerX, centerY) * 0.75;
-    const innerRadius = radius * 0.5;
-
-    let startAngle = -Math.PI / 2;
-
-    slices.forEach(slice => {
-        const sliceAngle = (slice.value / 100) * (2 * Math.PI);
-        const endAngle = startAngle + sliceAngle;
-
-        ctx.beginPath();
-        ctx.arc(centerX, centerY, radius, startAngle, endAngle);
-        ctx.arc(centerX, centerY, innerRadius, endAngle, startAngle, true);
-        ctx.closePath();
-        ctx.fillStyle = slice.color;
-        ctx.fill();
-
-        startAngle = endAngle;
-    });
-
-    // Render Legend
-    const legendX = rect.width * 0.65;
-    let legendY = centerY - (slices.length * 24) / 2;
-
-    slices.forEach(slice => {
-        ctx.fillStyle = slice.color;
-        ctx.beginPath();
-        ctx.roundRect(legendX, legendY, 12, 12, 3);
-        ctx.fill();
-
-        ctx.fillStyle = "#ffffff";
-        ctx.font = "11px 'Plus Jakarta Sans', sans-serif";
-        ctx.textAlign = "left";
-        ctx.textBaseline = "middle";
-        ctx.fillText(`${slice.label} (${slice.value}%)`, legendX + 18, legendY + 6);
-
-        legendY += 26;
-    });
+function escapeHtml(value) {
+    const div = document.createElement('div');
+    div.textContent = value;
+    return div.innerHTML;
 }

@@ -7,22 +7,25 @@ of all newly added documentation, experiments, routes, and UI templates.
 import os
 import json
 import pytest
+from pathlib import Path
+
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_documentation_files_exist():
     """Verify that all formal documentation deliverables exist and are non-empty."""
     required_docs = [
-        "ENHANCEMENT_AUDIT.md",
-        "ENHANCED_METHODOLOGY.md",
-        "MODEL_CARD.md",
-        "REPRODUCIBILITY_GUIDE.md",
+        "docs/ENHANCEMENT_AUDIT.md",
+        "docs/ENHANCED_METHODOLOGY.md",
         "ARCHITECTURE_DOCUMENTATION.md",
         "EXPERIMENTAL_RESULTS.md",
-        "CHANGELOG.md"
+        "docs/CHANGELOG.md"
     ]
     for doc in required_docs:
-        assert os.path.exists(doc), f"Missing required documentation: {doc}"
-        assert os.path.getsize(doc) > 500, f"Documentation file {doc} appears truncated or empty."
+        path = PROJECT_ROOT / doc
+        assert path.is_file(), f"Missing required documentation: {doc}"
+        assert path.stat().st_size > 500, f"Documentation file {doc} appears truncated or empty."
 
 
 def test_experiment_scripts_exist():
@@ -69,12 +72,10 @@ def test_enhanced_routes_blueprint_import():
 
 
 def test_existing_project_artifacts_untouched():
-    """Verify that original files remain present, intact, and non-modified."""
+    """Verify that maintained source and tracked result artifacts are present."""
     critical_files = [
         "app.py",
-        "rapport_final.md",
         "README.md",
-        "requirement.txt",
         "results/best_model.pkl",
         "results/preprocessor.pkl",
         "results/summary.json",
@@ -82,7 +83,7 @@ def test_existing_project_artifacts_untouched():
         "src/train_and_evaluate.py"
     ]
     for path in critical_files:
-        assert os.path.exists(path), f"Critical baseline file missing: {path}"
+        assert (PROJECT_ROOT / path).is_file(), f"Critical baseline file missing: {path}"
 
 
 def test_archetype_centroid_consistency():

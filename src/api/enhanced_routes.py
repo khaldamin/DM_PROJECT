@@ -12,6 +12,7 @@ import os
 import json
 import pandas as pd
 from flask import Blueprint, jsonify, render_template
+from src.benchmark_data import load_benchmark_data
 
 enhanced_bp = Blueprint('enhanced', __name__, template_folder='../../templates', static_folder='../../static')
 
@@ -30,32 +31,12 @@ def render_archetypes():
 
 @enhanced_bp.route('/api/model-comparison', methods=['GET'])
 def get_model_comparison():
-    """Returns comparative metrics across all 5 evaluated algorithms."""
-    csv_path = os.path.join("results", "tables", "model_comparison.csv")
-    if not os.path.exists(csv_path):
-        csv_path = os.path.join("results", "model_comparison.csv")
-
-    if os.path.exists(csv_path):
-        try:
-            df = pd.read_csv(csv_path)
-            return jsonify({
-                "success": True,
-                "models": df.to_dict(orient='records')
-            })
-        except Exception as e:
-            return jsonify({"success": False, "error": str(e)}), 500
-
-    # Fallback static benchmark values
-    return jsonify({
-        "success": True,
-        "models": [
-            {"Model": "Tuned XGBoost", "Accuracy": 0.7265, "Precision": 0.7042, "Recall": 0.6242, "F1-Score": 0.6618, "ROC-AUC": 0.7969},
-            {"Model": "XGBoost", "Accuracy": 0.7241, "Precision": 0.7016, "Recall": 0.6206, "F1-Score": 0.6586, "ROC-AUC": 0.7960},
-            {"Model": "Logistic Regression", "Accuracy": 0.7235, "Precision": 0.7013, "Recall": 0.6186, "F1-Score": 0.6574, "ROC-AUC": 0.7934},
-            {"Model": "Random Forest", "Accuracy": 0.7168, "Precision": 0.6991, "Recall": 0.5958, "F1-Score": 0.6434, "ROC-AUC": 0.7882},
-            {"Model": "Decision Tree", "Accuracy": 0.6868, "Precision": 0.6577, "Recall": 0.5623, "F1-Score": 0.6062, "ROC-AUC": 0.7253}
-        ]
-    })
+    """Return the canonical comparison and an explicit provenance status per row."""
+    try:
+        models, _ = load_benchmark_data()
+        return jsonify({"success": True, "models": models})
+    except (OSError, ValueError) as exc:
+        return jsonify({"success": False, "error": str(exc)}), 503
 
 
 @enhanced_bp.route('/api/archetypes', methods=['GET'])

@@ -259,3 +259,66 @@ class TestModelInfoEndpoint:
         assert "best_model" in body
         assert "metrics" in body
 
+    def test_model_info_works_without_comparison_csv(self, client, monkeypatch, tmp_path):
+        import json
+
+        results_dir = tmp_path / "results"
+        results_dir.mkdir()
+        expected_summary = {
+            "best_model": "Tuned XGBoost",
+            "metrics": {"Accuracy": 0.72645},
+            "best_params": {"n_estimators": 200},
+        }
+        (results_dir / "summary.json").write_text(
+            json.dumps(expected_summary), encoding="utf-8"
+        )
+        monkeypatch.setattr(flask_app, "root_path", str(tmp_path))
+
+        response = client.get("/api/model-info")
+
+        assert response.status_code == 200
+        assert response.get_json() == expected_summary
+        assert not (results_dir / "model_comparison.csv").exists()
+
+
+class TestModelComparisonSources:
+
+    def test_benchmark_and_api_share_root_csv_and_verification_status(self, client, monkeypatch, tmp_path):
+        from src.benchmark_data import load_benchmark_data
+
+        monkeypatch.chdir(tmp_path)
+        comparison, summary = load_benchmark_data()
+        api_response = client.get("/api/model-comparison")
+        page_response = client.get("/benchmark")
+
+        assert api_response.status_code == 200
+        body = api_response.get_json()
+        assert len(body["models"]) == 5
+        assert [row["Model"] for row in body["models"]] == [row["Model"] for row in comparison]
+        assert body["models"] == comparison
+        assert summary["best_model"] == "Tuned XGBoost"
+        assert next(row for row in body["models"] if row["Model"] == summary["best_model"])["independently_re_evaluated"] is True
+        assert all(
+            row["independently_re_evaluated"] is False
+            for row in body["models"] if row["Model"] != summary["best_model"]
+        )
+        html = page_response.get_data(as_text=True)
+        assert 'class="best"' in html
+        assert "Tuned XGBoost" in html
+        assert "Valeur enregistrée ; non réévaluée indépendamment" in html
+        assert "Réévalué depuis le modèle sauvegardé" in html
+
+    def test_comparison_api_returns_explicit_error_without_fallback(self, client, monkeypatch):
+        import src.api.enhanced_routes as enhanced_routes
+
+        def unavailable(*_args, **_kwargs):
+            raise FileNotFoundError("canonical benchmark files missing")
+
+        monkeypatch.setattr(enhanced_routes, "load_benchmark_data", unavailable)
+        response = client.get("/api/model-comparison")
+        assert response.status_code == 503
+        body = response.get_json()
+        assert body["success"] is False
+        assert "canonical benchmark files missing" in body["error"]
+        assert "models" not in body
+
