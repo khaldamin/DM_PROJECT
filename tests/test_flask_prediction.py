@@ -206,6 +206,97 @@ class TestPredictEndpoint:
         body = response.get_json()
         assert body.get("success") is True
 
+    def test_trait_boundaries_are_normalized_once_before_preprocessing(self, client, monkeypatch):
+        import app as app_module
+
+        assert app_module.load_ml_pipeline()
+        real_preprocessor = app_module.PREPROCESSOR
+        captured = {}
+
+        class PreprocessorSpy:
+            feature_names = real_preprocessor.feature_names
+
+            def transform(self, frame):
+                captured["frame"] = frame.copy()
+                return real_preprocessor.transform(frame)
+
+            def create_features(self, frame):
+                return real_preprocessor.create_features(frame)
+
+        def archetype_spy(values, prefix=""):
+            captured.setdefault("archetypes", []).append(dict(values))
+            return {"id": 0, "name": "test", "description": "test", "confidence_distance": 0.0}
+
+        monkeypatch.setattr(app_module, "PREPROCESSOR", PreprocessorSpy())
+        monkeypatch.setattr(app_module, "EXPLAINER", None)
+        monkeypatch.setattr(app_module, "identify_archetype", archetype_spy)
+        payload = dict(VALID_PAYLOAD)
+        payload["a_openness"] = 1
+        payload["b_openness"] = 10
+
+        response = client.post("/api/predict", json=payload)
+
+        assert response.status_code == 200
+        assert captured["frame"].loc[0, "a_openness"] == pytest.approx(0.1)
+        assert captured["frame"].loc[0, "b_openness"] == pytest.approx(1.0)
+        assert captured["archetypes"][0]["a_openness"] == pytest.approx(0.1)
+        assert captured["archetypes"][1]["b_openness"] == pytest.approx(1.0)
+
+    def test_model_unavailable_returns_503_without_fallback(self, client, monkeypatch):
+        import app as app_module
+
+        monkeypatch.setattr(app_module, "BEST_MODEL", None)
+        monkeypatch.setattr(app_module, "PREPROCESSOR", None)
+        monkeypatch.setattr(app_module, "load_ml_pipeline", lambda: False)
+
+        response = client.post("/api/predict", json=VALID_PAYLOAD)
+
+        assert response.status_code == 503
+        assert response.get_json()["success"] is False
+        assert "compatibility_score" not in response.get_json()
+
+    def test_shap_failure_does_not_block_model_prediction(self, client, monkeypatch):
+        import app as app_module
+
+        assert app_module.load_ml_pipeline()
+
+        class BrokenExplainer:
+            def __call__(self, _features):
+                raise RuntimeError("SHAP unavailable")
+
+        monkeypatch.setattr(app_module, "EXPLAINER", BrokenExplainer())
+        response = client.post("/api/predict", json=VALID_PAYLOAD)
+
+        assert response.status_code == 200
+        body = response.get_json()
+        assert body["prediction_source"] == "saved_ml_model"
+        assert body["estimated_longevity_source"] == "heuristic_estimate"
+        assert body["xai_available"] is False
+        assert body["xai_breakdown"] == {"strengths": [], "frictions": []}
+
+    def test_import_mode_loads_artifacts_independent_of_working_directory(self, client, monkeypatch, tmp_path):
+        import app as app_module
+
+        monkeypatch.setattr(app_module, "BEST_MODEL", None)
+        monkeypatch.setattr(app_module, "PREPROCESSOR", None)
+        monkeypatch.setattr(app_module, "EXPLAINER", None)
+        monkeypatch.chdir(tmp_path)
+
+        response = client.post("/api/predict", json=VALID_PAYLOAD)
+
+        assert response.status_code == 200
+        assert response.get_json()["prediction_source"] == "saved_ml_model"
+
+    @pytest.mark.parametrize("field,value", [
+        ("a_age", 56), ("a_education", 6), ("a_openness", 0),
+        ("a_openness", 11), ("a_location", "   "),
+    ])
+    def test_out_of_contract_inputs_are_rejected(self, client, field, value):
+        payload = dict(VALID_PAYLOAD)
+        payload[field] = value
+        response = client.post("/api/predict", json=payload)
+        assert response.status_code == 400
+
 
 # ---------------------------------------------------------------------------
 # Tests — /api/health

@@ -66,8 +66,12 @@ function loadPreset(type) {
 // Predict Compatibility
 async function predictCompatibility() {
     const btn = document.getElementById('btnPredict');
+    const errorBox = document.getElementById('predictionError');
+    const resultsSection = document.getElementById('resultsSection');
     btn.disabled = true;
     btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Running Machine Learning Pipeline...`;
+    if (errorBox) { errorBox.hidden = true; errorBox.textContent = ''; }
+    if (resultsSection) resultsSection.style.display = 'none';
 
     const formData = {
         a_age: parseFloat(document.getElementById('a_age').value),
@@ -106,66 +110,21 @@ async function predictCompatibility() {
             body: JSON.stringify(formData)
         });
 
-        let data;
-        if (response.ok) {
-            data = await response.json();
-        } else {
-            // Client side fallback computation if server not reached
-            data = calculateLocalMatch(formData);
+        const data = await response.json();
+        if (!response.ok || data.success !== true) {
+            throw new Error(data.error || `Prediction service returned HTTP ${response.status}.`);
         }
-
         displayResults(data, formData);
     } catch (err) {
-        console.warn("Backend API call failed, running client-side fallback computation:", err);
-        const data = calculateLocalMatch(formData);
-        displayResults(data, formData);
+        console.error("Prediction API failed:", err);
+        if (errorBox) {
+            errorBox.textContent = err.message || 'Prediction is unavailable. Please try again later.';
+            errorBox.hidden = false;
+        }
     } finally {
         btn.disabled = false;
         btn.innerHTML = `<i class="fa-solid fa-wand-magic-sparkles"></i> Calculate Compatibility & Predict Match`;
     }
-}
-
-// Client-side Fallback Mathematical Engine (Trained XGBoost replica formula)
-function calculateLocalMatch(p) {
-    const age_diff = Math.abs(p.a_age - p.b_age);
-    const same_loc = p.a_location === p.b_location ? 1.0 : 0.0;
-    const same_career = p.a_career_field === p.b_career_field ? 1.0 : 0.0;
-    const same_love = p.a_love_language === p.b_love_language ? 1.0 : 0.0;
-
-    const trait_diffs = [
-        Math.abs(p.a_openness - p.b_openness),
-        Math.abs(p.a_extraversion - p.b_extraversion),
-        Math.abs(p.a_agreeableness - p.b_agreeableness),
-        Math.abs(p.a_conscientiousness - p.b_conscientiousness),
-        Math.abs(p.a_chronotype - p.b_chronotype),
-        Math.abs(p.a_spontaneity - p.b_spontaneity),
-        Math.abs(p.a_emotional_expressiveness - p.b_emotional_expressiveness),
-        Math.abs(p.a_career_ambition - p.b_career_ambition)
-    ];
-
-    const sum_sq_diff = trait_diffs.reduce((a, b) => a + b * b, 0);
-    const dist = Math.sqrt(sum_sq_diff);
-    const avg_trait_diff = trait_diffs.reduce((a, b) => a + b, 0) / trait_diffs.length;
-
-    // Big 5 harmony
-    const big5_diff = (trait_diffs[0] + trait_diffs[1] + trait_diffs[2] + trait_diffs[3]) / 4.0;
-    const big5_harmony = Math.max(0, 100 - big5_diff * 12);
-
-    // Compute compatibility score base
-    let score = 95 - (dist * 7.5) - (age_diff * 0.8) + (same_loc * 6) + (same_love * 8) + (same_career * 3);
-    score = Math.max(10, Math.min(99, score));
-
-    const compatible = score >= 55 ? 1 : 0;
-    const longevity = Math.round(score * 0.95 + (same_love ? 12 : 0) + (10 - age_diff));
-
-    return {
-        compatibility_score: parseFloat(score.toFixed(1)),
-        compatible: compatible,
-        estimated_longevity_months: Math.max(3, Math.min(120, longevity)),
-        big5_harmony_score: parseFloat(big5_harmony.toFixed(1)),
-        avg_trait_diff: parseFloat(avg_trait_diff.toFixed(2)),
-        personality_distance: parseFloat(dist.toFixed(2))
-    };
 }
 
 // Render Results UI
@@ -197,7 +156,7 @@ function displayResults(data, input) {
     }
 
     document.getElementById('predictedOutcome').innerText = data.compatible === 1 ? "Strong Long-Term Match" : "Challenging / Volatile Match";
-    document.getElementById('predictedLongevity').innerText = `~${data.estimated_longevity_months} months`;
+    document.getElementById('predictedLongevity').innerText = `~${data.estimated_longevity_months} months (heuristic estimate)`;
     document.getElementById('harmonyIndex').innerText = `${data.big5_harmony_score}%`;
 
     // Breakdown Bars
@@ -223,17 +182,10 @@ function displayResults(data, input) {
         strengthsList.innerHTML = '';
         frictionsList.innerHTML = '';
 
-        const xai = data.xai_breakdown || {
-            strengths: [
-                { factor: "Harmonie d'ambition professionnelle", impact: "+18%", detail: "Vision partagée des objectifs de carrière", type: "positive" },
-                { factor: "Conscienciosité accordée", impact: "+12%", detail: "Même sens de l'organisation et de la rigueur", type: "positive" },
-                { factor: "Même langage de l'amour", impact: "+10%", detail: "Connexion affective directe et réciproque", type: "positive" }
-            ],
-            frictions: [
-                { factor: "Écart de rythme de vie / chronotype", impact: "-15%", detail: "Décalage d'horaires et de niveau d'énergie", type: "negative" },
-                { factor: "Différence de sociabilité", impact: "-8%", detail: "Besoins d'extraversion divergents", type: "negative" }
-            ]
-        };
+        const xai = data.xai_breakdown || { strengths: [], frictions: [] };
+        const xaiStatus = document.getElementById('xaiStatus');
+        if (xaiStatus) xaiStatus.textContent = data.xai_available
+            ? 'Explications calculées par SHAP' : 'Explications indisponibles';
 
         if (xai.strengths && xai.strengths.length > 0) {
             xai.strengths.forEach(item => {
@@ -249,7 +201,7 @@ function displayResults(data, input) {
                 strengthsList.appendChild(li);
             });
         } else {
-            strengthsList.innerHTML = `<li class="xai-item"><span class="xai-item-detail">Aucun facteur positif dominant</span></li>`;
+            strengthsList.innerHTML = `<li class="xai-item"><span class="xai-item-detail">Explications SHAP indisponibles</span></li>`;
         }
 
         if (xai.frictions && xai.frictions.length > 0) {
@@ -266,7 +218,7 @@ function displayResults(data, input) {
                 frictionsList.appendChild(li);
             });
         } else {
-            frictionsList.innerHTML = `<li class="xai-item"><span class="xai-item-detail">Aucun point de friction significatif détecté</span></li>`;
+            frictionsList.innerHTML = `<li class="xai-item"><span class="xai-item-detail">Explications SHAP indisponibles</span></li>`;
         }
     }
 
