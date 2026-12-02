@@ -1,9 +1,7 @@
-
 document.addEventListener("DOMContentLoaded", function () {
     const canvas = document.getElementById("archetypesRadarChart");
 
     if (!canvas || typeof Chart === "undefined") {
-        console.error("Radar chart canvas or Chart.js not found.");
         return;
     }
 
@@ -18,9 +16,7 @@ document.addEventListener("DOMContentLoaded", function () {
         "Career Ambition"
     ];
 
-    // Real centroid values from archetypes.py / cluster_archetypes.csv.
-    // Original values are normalized between 0 and 1.
-    // Multiply by 10 to display them on a 0–10 scale.
+    // Real centroid values from archetypes.py / cluster_archetypes.csv (0-1 -> 0-10 scale)
     const datasets = [
         {
             label: "Grounded Stabilizers",
@@ -54,34 +50,30 @@ document.addEventListener("DOMContentLoaded", function () {
 
     new Chart(canvas, {
         type: "radar",
-
         data: {
             labels: labels,
             datasets: datasets.map(dataset => ({
                 ...dataset,
                 borderWidth: 2.5,
-                pointRadius: 3,
+                pointRadius: 3.5,
                 pointHoverRadius: 6,
                 pointBorderWidth: 1,
                 fill: true
             }))
         },
-
         options: {
             responsive: true,
             maintainAspectRatio: false,
-
             interaction: {
                 mode: "nearest",
                 intersect: false
             },
-
             plugins: {
                 legend: {
                     position: "bottom",
                     labels: {
                         color: "#e2e8f0",
-                        padding: 20,
+                        padding: 18,
                         usePointStyle: true,
                         pointStyle: "circle",
                         font: {
@@ -90,15 +82,13 @@ document.addEventListener("DOMContentLoaded", function () {
                         }
                     }
                 },
-
                 tooltip: {
-                    backgroundColor: "rgba(15, 23, 42, 0.95)",
+                    backgroundColor: "rgba(9, 11, 16, 0.95)",
                     titleColor: "#ffffff",
                     bodyColor: "#cbd5e1",
-                    borderColor: "rgba(255,255,255,0.15)",
+                    borderColor: "rgba(255, 255, 255, 0.15)",
                     borderWidth: 1,
                     padding: 12,
-
                     callbacks: {
                         label: function (context) {
                             return context.dataset.label + ": " +
@@ -107,21 +97,16 @@ document.addEventListener("DOMContentLoaded", function () {
                     }
                 }
             },
-
             scales: {
                 r: {
                     min: 0,
                     max: 10,
-
                     ticks: {
                         stepSize: 2,
                         color: "#94a3b8",
                         backdropColor: "transparent",
-                        font: {
-                            size: 10
-                        }
+                        font: { size: 10 }
                     },
-
                     pointLabels: {
                         color: "#e2e8f0",
                         font: {
@@ -130,14 +115,8 @@ document.addEventListener("DOMContentLoaded", function () {
                             weight: "500"
                         }
                     },
-
-                    grid: {
-                        color: "rgba(148, 163, 184, 0.18)"
-                    },
-
-                    angleLines: {
-                        color: "rgba(148, 163, 184, 0.2)"
-                    }
+                    grid: { color: "rgba(148, 163, 184, 0.18)" },
+                    angleLines: { color: "rgba(148, 163, 184, 0.2)" }
                 }
             }
         }

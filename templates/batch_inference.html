@@ -1,151 +1,129 @@
+{% extends "base.html" %}
 
-<!DOCTYPE html>
-<html lang="fr">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Batch Inference - Cupid</title>
+{% block title %}Cupid AI — Batch CSV Inference{% endblock %}
 
-    <style>
-        * { box-sizing: border-box; }
+{% block content %}
+<section class="page-hero">
+    <div>
+        <span class="eyebrow-badge cyan">
+            <i class="fa-solid fa-file-csv" aria-hidden="true"></i>
+            Bulk Compatibility Scoring
+        </span>
+        <h1 class="page-title">Batch <span class="text-gradient">CSV Inference</span></h1>
+        <p class="page-subtitle">
+            Importez un fichier CSV pour pr&eacute;dire la compatibilit&eacute; de plusieurs couples simultan&eacute;ment via le pipeline ML sauvegard&eacute;.
+        </p>
+    </div>
+    <div class="hero-actions">
+        <a href="/" class="btn-secondary">
+            <i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> Single Couple Predictor
+        </a>
+    </div>
+</section>
 
-        body {
-            margin: 0;
-            padding: 30px;
-            font-family: Arial, sans-serif;
-            background: #f4f6fb;
-            color: #263247;
-        }
+<!-- Upload Card -->
+<section class="glass-card section-block">
+    <div class="card-title-row">
+        <div>
+            <h2><i class="fa-solid fa-cloud-arrow-up" aria-hidden="true"></i> Importer un fichier CSV</h2>
+            <p class="card-subtitle">Drag and drop your couple dataset or browse from your device.</p>
+        </div>
+    </div>
 
-        .container {
-            max-width: 1100px;
-            margin: auto;
-        }
-
-        .card {
-            background: white;
-            padding: 25px;
-            border-radius: 12px;
-            margin-bottom: 24px;
-            box-shadow: 0 3px 12px rgba(0,0,0,0.05);
-        }
-
-        .upload-box {
-            border: 2px dashed #9aadd0;
-            border-radius: 10px;
-            padding: 35px;
-            text-align: center;
-        }
-
-        input[type="file"] {
-            margin: 20px 0;
-        }
-
-        button {
-            background: #3155a5;
-            color: white;
-            border: none;
-            padding: 12px 22px;
-            border-radius: 7px;
-            cursor: pointer;
-        }
-
-        button:hover { background: #233f82; }
-
-        .error {
-            background: #fdeaea;
-            color: #a12626;
-            padding: 15px;
-            border-radius: 8px;
-        }
-
-        table {
-            width: 100%;
-            border-collapse: collapse;
-            min-width: 650px;
-        }
-
-        th, td {
-            padding: 12px;
-            border-bottom: 1px solid #e8edf4;
-            text-align: center;
-        }
-
-        th { background: #f0f4ff; }
-
-        .table-container { overflow-x: auto; }
-
-        .compatible { color: #16834a; font-weight: bold; }
-        .not-compatible { color: #bd3838; font-weight: bold; }
-
-        .back {
-            display: inline-block;
-            margin-bottom: 20px;
-            color: #3155a5;
-            text-decoration: none;
-        }
-    </style>
-</head>
-
-<body>
-<div class="container">
-
-    <a href="/" class="back">← Retour au Dashboard</a>
-
-    <h1>Batch Inference</h1>
-    <p>Importez un fichier CSV pour prédire la compatibilité de plusieurs couples.</p>
-
-    <div class="card">
-        <h2>Importer un fichier CSV</h2>
-
-        <form method="POST" enctype="multipart/form-data">
-            <div class="upload-box">
-                <p>Sélectionnez votre fichier CSV</p>
-                <input type="file" name="file" accept=".csv" required>
-                <br>
-                <button type="submit">Lancer les prédictions</button>
+    <form method="POST" enctype="multipart/form-data" id="batchUploadForm">
+        <div class="upload-zone" id="uploadZone">
+            <div class="upload-icon" aria-hidden="true">
+                <i class="fa-solid fa-file-arrow-up"></i>
             </div>
-        </form>
+            <h3 style="font-size: 1.1rem; margin-bottom: 6px;">S&eacute;lectionnez votre fichier CSV</h3>
+            <p style="font-size: 0.86rem; color: var(--text-muted);">
+                Format accept&eacute; : <code>.csv</code> contenant les caract&eacute;ristiques des partenaires A et B.
+            </p>
+
+            <input
+                type="file"
+                name="file"
+                id="csvFileInput"
+                class="upload-input-native"
+                accept=".csv"
+                required
+            >
+
+            <div id="selectedFileBadge" class="file-selected-pill" hidden>
+                <i class="fa-solid fa-check-circle" aria-hidden="true"></i>
+                <span id="selectedFileName"></span>
+            </div>
+
+            <div>
+                <button type="submit" class="btn-primary" id="btnBatchSubmit">
+                    <i class="fa-solid fa-play" aria-hidden="true"></i>
+                    Lancer les pr&eacute;dictions
+                </button>
+            </div>
+        </div>
+    </form>
+
+    <details class="schema-details">
+        <summary><i class="fa-solid fa-circle-info" aria-hidden="true"></i> Colonnes attendues par le pr&eacute;processeur</summary>
+        <div class="schema-code">
+            a_location, b_location, a_career_field, b_career_field, a_love_language, b_love_language,
+            a_age, b_age, a_education, b_education, a_career_ambition, b_career_ambition,
+            a_openness, b_openness, a_extraversion, b_extraversion, a_agreeableness, b_agreeableness,
+            a_conscientiousness, b_conscientiousness, a_chronotype, b_chronotype,
+            a_spontaneity, b_spontaneity, a_emotional_expressiveness, b_emotional_expressiveness
+        </div>
+    </details>
+</section>
+
+{% if error %}
+<section class="glass-card section-block" role="alert">
+    <div class="error-message" style="margin-top: 0;">
+        <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+        <span>{{ error }}</span>
     </div>
+</section>
+{% endif %}
 
-    {% if error %}
-    <div class="card">
-        <div class="error">{{ error }}</div>
-    </div>
-    {% endif %}
+{% if predictions is not none %}
+{% set records = predictions.to_dict(orient='records') %}
+{% set total_count = records|length %}
+{% set compatible_count = records|selectattr('Predicted_Compatibility', 'equalto', 1)|list|length %}
+{% set compat_rate = ((compatible_count / total_count) * 100) if total_count > 0 else 0 %}
 
-    {% if predictions is not none %}
-    <div class="card">
-        <h2>Résultats des prédictions</h2>
+<section class="kpi-grid" aria-label="Batch Prediction Summary">
+    <article class="kpi-card">
+        <div class="kpi-top">
+            <span class="kpi-label">Couples Analys&eacute;s</span>
+            <span class="kpi-icon cyan" aria-hidden="true"><i class="fa-solid fa-users"></i></span>
+        </div>
+        <div class="kpi-value">{{ total_count }}</div>
+        <div class="kpi-meta">Lignes trait&eacute;es avec succ&egrave;s</div>
+    </article>
 
-        <p>Nombre de couples analysés : {{ predictions|length }}</p>
+    <article class="kpi-card">
+        <div class="kpi-top">
+            <span class="kpi-label">Compatible Matches</span>
+            <span class="kpi-icon success" aria-hidden="true"><i class="fa-solid fa-heart"></i></span>
+        </div>
+        <div class="kpi-value">{{ compatible_count }}</div>
+        <div class="kpi-meta">Pr&eacute;dictions positives (classe 1)</div>
+    </article>
 
-        <div class="table-container">
-            <table>
-                <thead>
-                    <tr>
-                        <th>Couple</th>
-                        <th>Prédiction</th>
-                        <th>Probabilité de compatibilité</th>
-                    </tr>
-                </thead>
+    <article class="kpi-card">
+        <div class="kpi-top">
+            <span class="kpi-label">Compatibility Rate</span>
+            <span class="kpi-icon" aria-hidden="true"><i class="fa-solid fa-percent"></i></span>
+        </div>
+        <div class="kpi-value accent">{{ "%.1f"|format(compat_rate) }}%</div>
+        <div class="kpi-meter"><div class="kpi-meter-fill" style="width: {{ "%.1f"|format(compat_rate) }}%;"></div></div>
+    </article>
+</section>
 
-                <tbody>
-                    {% for row in predictions.to_dict(orient='records') %}
-                    <tr>
-                        <td>{{ row.get('pair_id', loop.index) }}</td>
-
-                        <td class="{% if row.Predicted_Compatibility == 1 %}compatible{% else %}not-compatible{% endif %}">
-                            {{ row.Predicted_Label }}
-                        </td>
-
-                        <td>
-                            {{ "%.2f"|format(row.Compatibility_Probability * 100) }}%
-                        </td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
+<section class="glass-card">
+    <div class="card-title-row">
+        <div>
+            <h2><i class="fa-solid fa-table" aria-hidden="true"></i> R&eacute;sultats des pr&eacute;dictions</h2>
+            <p class="card-subtitle">Nombre de couples analys&eacute;s : {{ predictions|length }}</p>
         </div>
 
         <form method="POST" action="/download-predictions">
@@ -154,12 +132,148 @@
                 name="predictions_json"
                 value="{{ predictions.to_json(orient='records')|e }}"
             >
-            <br>
-            <button type="submit">Télécharger les résultats CSV</button>
+            <button type="submit" class="btn-primary">
+                <i class="fa-solid fa-download" aria-hidden="true"></i>
+                T&eacute;l&eacute;charger les r&eacute;sultats CSV
+            </button>
         </form>
     </div>
-    {% endif %}
 
-</div>
-</body>
-</html>
+    <div class="table-toolbar">
+        <div class="search-field">
+            <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+            <input type="search" id="batchSearchInput" placeholder="Filter by Couple ID..." aria-label="Filter predictions by Couple ID">
+        </div>
+        <div class="chart-controls" role="group" aria-label="Filter prediction outcome">
+            <button type="button" class="tab-btn active" data-filter="all">All ({{ total_count }})</button>
+            <button type="button" class="tab-btn" data-filter="1">Compatible ({{ compatible_count }})</button>
+            <button type="button" class="tab-btn" data-filter="0">Not Compatible ({{ total_count - compatible_count }})</button>
+        </div>
+    </div>
+
+    <div class="data-table-wrap">
+        <table class="data-table" id="batchResultsTable">
+            <thead>
+                <tr>
+                    <th>Couple</th>
+                    <th>Pr&eacute;diction</th>
+                    <th>Probabilit&eacute; de compatibilit&eacute;</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in records %}
+                <tr data-pair="{{ row.get('pair_id', loop.index)|string|lower }}" data-compat="{{ row.Predicted_Compatibility }}">
+                    <td><strong>#{{ row.get('pair_id', loop.index) }}</strong></td>
+                    <td>
+                        <span class="pill {% if row.Predicted_Compatibility == 1 %}pill-success{% else %}pill-danger{% endif %}">
+                            <i class="fa-solid {% if row.Predicted_Compatibility == 1 %}fa-heart{% else %}fa-heart-crack{% endif %}" aria-hidden="true"></i>
+                            {{ row.Predicted_Label }}
+                        </span>
+                    </td>
+                    <td>
+                        <div class="mini-progress">
+                            <div class="mini-progress-track">
+                                <div
+                                    class="mini-progress-fill {% if row.Predicted_Compatibility == 1 %}good{% else %}bad{% endif %}"
+                                    style="width: {{ "%.1f"|format(row.Compatibility_Probability * 100) }}%;"
+                                ></div>
+                            </div>
+                            <span class="tabular-nums" style="min-width: 58px; text-align: right;">
+                                {{ "%.2f"|format(row.Compatibility_Probability * 100) }}%
+                            </span>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const fileInput = document.getElementById('csvFileInput');
+    const uploadZone = document.getElementById('uploadZone');
+    const fileBadge = document.getElementById('selectedFileBadge');
+    const fileNameEl = document.getElementById('selectedFileName');
+    const form = document.getElementById('batchUploadForm');
+    const submitBtn = document.getElementById('btnBatchSubmit');
+
+    const updateSelectedFile = () => {
+        if (!fileInput || !fileBadge || !fileNameEl) return;
+        const file = fileInput.files && fileInput.files[0];
+        if (file) {
+            const kb = (file.size / 1024).toFixed(1);
+            fileNameEl.textContent = `${file.name} (${kb} KB)`;
+            fileBadge.hidden = false;
+        } else {
+            fileBadge.hidden = true;
+        }
+    };
+
+    if (fileInput) {
+        fileInput.addEventListener('change', updateSelectedFile);
+    }
+
+    if (uploadZone && fileInput) {
+        ['dragenter', 'dragover'].forEach(evt => {
+            uploadZone.addEventListener(evt, (e) => {
+                e.preventDefault();
+                uploadZone.classList.add('is-dragover');
+            });
+        });
+        ['dragleave', 'drop'].forEach(evt => {
+            uploadZone.addEventListener(evt, (e) => {
+                e.preventDefault();
+                uploadZone.classList.remove('is-dragover');
+            });
+        });
+        uploadZone.addEventListener('drop', (e) => {
+            if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+                fileInput.files = e.dataTransfer.files;
+                updateSelectedFile();
+            }
+        });
+    }
+
+    if (form && submitBtn) {
+        form.addEventListener('submit', () => {
+            if (fileInput && fileInput.files && fileInput.files.length > 0) {
+                submitBtn.disabled = true;
+                submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i> Traitement en cours...';
+            }
+        });
+    }
+
+    // Table search & outcome filter
+    const searchInput = document.getElementById('batchSearchInput');
+    const filterBtns = document.querySelectorAll('.chart-controls .tab-btn[data-filter]');
+    const rows = document.querySelectorAll('#batchResultsTable tbody tr');
+    let currentFilter = 'all';
+
+    const applyFilters = () => {
+        const query = (searchInput ? searchInput.value : '').trim().toLowerCase();
+        rows.forEach(row => {
+            const matchesQuery = !query || (row.dataset.pair || '').includes(query);
+            const matchesOutcome = currentFilter === 'all' || row.dataset.compat === currentFilter;
+            row.style.display = (matchesQuery && matchesOutcome) ? '' : 'none';
+        });
+    };
+
+    if (searchInput) {
+        searchInput.addEventListener('input', applyFilters);
+    }
+
+    filterBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+            currentFilter = btn.dataset.filter || 'all';
+            filterBtns.forEach(b => b.classList.toggle('active', b === btn));
+            applyFilters();
+        });
+    });
+});
+</script>
+{% endblock %}

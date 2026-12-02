@@ -1,230 +1,194 @@
+{% extends "base.html" %}
 
-<!DOCTYPE html>
-<html lang="fr">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ML Benchmark - Cupid</title>
-    <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+{% block title %}Cupid AI — Machine Learning Benchmark{% endblock %}
 
-    <style>
-        * { box-sizing: border-box; }
+{% block head_extra %}
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+{% endblock %}
 
-        body {
-            margin: 0;
-            padding: 30px;
-            font-family: Arial, sans-serif;
-            background: #f4f6fb;
-            color: #263247;
-        }
+{% block content %}
+<section class="page-hero">
+    <div>
+        <span class="eyebrow-badge">
+            <i class="fa-solid fa-trophy" aria-hidden="true"></i>
+            Model Evaluation &amp; Provenance
+        </span>
+        <h1 class="page-title">Machine Learning <span class="text-gradient">Benchmark</span></h1>
+        <p class="page-subtitle">
+            Comparaison des performances des mod&egrave;les de pr&eacute;diction de compatibilit&eacute; avec suivi strict du statut de v&eacute;rification.
+        </p>
+    </div>
+    <div class="hero-actions">
+        <a href="/dashboard" class="btn-secondary">
+            <i class="fa-solid fa-chart-line" aria-hidden="true"></i> Live Telemetry Dashboard
+        </a>
+        <a href="/" class="btn-primary">
+            <i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> Matchmaker
+        </a>
+    </div>
+</section>
 
-        .container {
-            max-width: 1200px;
-            margin: auto;
-        }
+<!-- Best Model Highlight -->
+<section class="glass-card section-block">
+    <div class="card-title-row">
+        <div>
+            <h2><i class="fa-solid fa-award" aria-hidden="true"></i> Meilleur mod&egrave;le optimis&eacute; : {{ summary.best_model }}</h2>
+            <p class="card-subtitle">Hold-out evaluation metrics from the serialized production artifact.</p>
+        </div>
+        <span class="pill pill-success"><i class="fa-solid fa-circle-check" aria-hidden="true"></i> Production Champion</span>
+    </div>
 
-        h1 { margin-bottom: 8px; }
-
-        .subtitle {
-            color: #68758a;
-            margin-bottom: 28px;
-        }
-
-        .card {
-            background: white;
-            padding: 24px;
-            border-radius: 12px;
-            margin-bottom: 24px;
-            box-shadow: 0 3px 12px rgba(0,0,0,0.05);
-        }
-
-        .metrics {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-            gap: 16px;
-        }
-
-        .metric {
-            background: #f0f4ff;
-            padding: 18px;
-            border-radius: 10px;
-        }
-
-        .metric span {
-            display: block;
-            color: #64748b;
-            font-size: 13px;
-            margin-bottom: 10px;
-        }
-
-        .metric strong {
-            font-size: 25px;
-            color: #3155a5;
-        }
-
-        table {
-            width: 100%;
-            border-collapse: collapse;
-            margin-top: 18px;
-            min-width: 650px;
-        }
-
-        th, td {
-            padding: 14px;
-            text-align: center;
-            border-bottom: 1px solid #e8edf4;
-        }
-
-        th {
-            background: #f0f4ff;
-        }
-
-        .best {
-            background: #e9f8ef;
-            font-weight: bold;
-        }
-
-        .chart-container {
-            overflow-x: auto;
-        }
-
-        .params {
-            line-height: 2;
-            color: #475569;
-        }
-
-        .back {
-            display: inline-block;
-            margin-bottom: 20px;
-            color: #3155a5;
-            text-decoration: none;
-        }
-
-        @media(max-width: 600px) {
-            body { padding: 15px; }
-        }
-    </style>
-</head>
-
-<body>
-<div class="container">
-
-    <a href="/" class="back">← Retour au Dashboard</a>
-
-    <h1>Machine Learning Benchmark</h1>
-    <p class="subtitle">
-        Comparaison des performances des modèles de prédiction de compatibilité.
-    </p>
-
-    <div class="card">
-        <h2>Meilleur modèle optimisé</h2>
-
-        <h3>{{ summary.best_model }}</h3>
-
-        <div class="metrics">
-            {% for name, value in summary.metrics.items() %}
-            <div class="metric">
-                <span>{{ name }}</span>
-                <strong>{{ "%.2f"|format(value * 100) }}%</strong>
+    <div class="kpi-grid" style="margin-bottom: 0;">
+        {% for name, value in summary.metrics.items() %}
+        <article class="kpi-card">
+            <div class="kpi-top">
+                <span class="kpi-label">{{ name }}</span>
+                <span class="kpi-icon {% if loop.index0 == 1 %}cyan{% elif loop.index0 == 2 %}plum{% elif loop.index0 == 3 %}success{% elif loop.index0 == 4 %}amber{% endif %}" aria-hidden="true">
+                    <i class="fa-solid fa-chart-simple"></i>
+                </span>
             </div>
-            {% endfor %}
+            <div class="kpi-value {% if loop.first %}accent{% endif %}">{{ "%.2f"|format(value * 100) }}%</div>
+            <div class="kpi-meter">
+                <div class="kpi-meter-fill" style="width: {{ "%.1f"|format(value * 100) }}%;"></div>
+            </div>
+        </article>
+        {% endfor %}
+    </div>
+</section>
+
+<!-- Comparison Table -->
+<section class="glass-card section-block">
+    <div class="card-title-row">
+        <div>
+            <h2><i class="fa-solid fa-table-list" aria-hidden="true"></i> Comparaison des mod&egrave;les</h2>
+            <p class="card-subtitle">Full cross-model benchmark table across 5 evaluation dimensions.</p>
         </div>
     </div>
 
-    <div class="card">
-        <h2>Comparaison des modèles</h2>
+    <div class="data-table-wrap">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Mod&egrave;le</th>
+                    <th>Accuracy</th>
+                    <th>Precision</th>
+                    <th>Recall</th>
+                    <th>F1-Score</th>
+                    <th>ROC-AUC</th>
+                    <th>Statut de v&eacute;rification</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for model in models %}
+                <tr{% if model.Model == summary.best_model %} class="best"{% endif %}>
+                    <td>
+                        <strong>{{ model.Model }}</strong>
+                        {% if model.Model == summary.best_model %}
+                        <span class="pill pill-success" style="margin-left: 8px;">Best</span>
+                        {% endif %}
+                    </td>
+                    <td>{{ "%.2f"|format(model.Accuracy * 100) }}%</td>
+                    <td>{{ "%.2f"|format(model.Precision * 100) }}%</td>
+                    <td>{{ "%.2f"|format(model.Recall * 100) }}%</td>
+                    <td>{{ "%.2f"|format(model['F1-Score'] * 100) }}%</td>
+                    <td>{{ "%.2f"|format(model['ROC-AUC'] * 100) }}%</td>
+                    <td>
+                        <span class="pill {% if model.independently_re_evaluated %}pill-success{% else %}pill-neutral{% endif %}">
+                            {{ model.verification_status }}
+                        </span>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
 
-        <div class="chart-container">
-            <table>
-                <thead>
-                    <tr>
-                        <th>Modèle</th>
-                        <th>Accuracy</th>
-                        <th>Precision</th>
-                        <th>Recall</th>
-                        <th>F1-Score</th>
-                        <th>ROC-AUC</th>
-                        <th>Statut de vérification</th>
-                    </tr>
-                </thead>
-
-                <tbody>
-                    {% for model in models %}
-                    <tr class="{% if model.Model == summary.best_model %}best{% endif %}">
-                        <td>{{ model.Model }}</td>
-                        <td>{{ "%.2f"|format(model.Accuracy * 100) }}%</td>
-                        <td>{{ "%.2f"|format(model.Precision * 100) }}%</td>
-                        <td>{{ "%.2f"|format(model.Recall * 100) }}%</td>
-                        <td>{{ "%.2f"|format(model['F1-Score'] * 100) }}%</td>
-                        <td>{{ "%.2f"|format(model['ROC-AUC'] * 100) }}%</td>
-                        <td>{{ model.verification_status }}</td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
+<!-- Plotly Chart -->
+<section class="glass-card section-block">
+    <div class="card-title-row">
+        <div>
+            <h2><i class="fa-solid fa-chart-column" aria-hidden="true"></i> Comparaison graphique des performances</h2>
+            <p class="card-subtitle">Interactive grouped metric comparison across all evaluated paradigms.</p>
         </div>
     </div>
+    <div id="benchmarkChart" class="plotly-surface"></div>
+</section>
 
-    <div class="card">
-        <h2>Comparaison graphique des performances</h2>
-        <div id="benchmarkChart"></div>
-    </div>
-
-    <div class="card">
-        <h2>Paramètres optimisés de {{ summary.best_model }}</h2>
-
-        <div class="params">
-            {% for name, value in summary.best_params.items() %}
-                <strong>{{ name }} :</strong> {{ value }}<br>
-            {% endfor %}
+<!-- Hyperparameters -->
+<section class="glass-card">
+    <div class="card-title-row">
+        <div>
+            <h2><i class="fa-solid fa-sliders" aria-hidden="true"></i> Param&egrave;tres optimis&eacute;s de {{ summary.best_model }}</h2>
+            <p class="card-subtitle">Optimal configuration discovered during hyperparameter tuning.</p>
         </div>
     </div>
+    <div class="config-grid">
+        {% for name, value in summary.best_params.items() %}
+        <div class="config-item">
+            <div class="config-name">{{ name }}</div>
+            <div class="config-val">{{ value }}</div>
+        </div>
+        {% endfor %}
+    </div>
+</section>
+{% endblock %}
 
-</div>
-
+{% block scripts %}
 <script id="benchmark-data" type="application/json">
     {{ models | tojson }}
 </script>
 
 <script>
     const benchmarkModels = JSON.parse(
-    document.getElementById('benchmark-data').textContent
+        document.getElementById('benchmark-data').textContent
     );
 
-    const metrics = [
-        'Accuracy',
-        'Precision',
-        'Recall',
-        'F1-Score',
-        'ROC-AUC'
-    ];
+    const metrics = ['Accuracy', 'Precision', 'Recall', 'F1-Score', 'ROC-AUC'];
+    const palette = ['#f43f5e', '#38bdf8', '#a855f7', '#10b981', '#f59e0b'];
 
-    const traces = metrics.map(metric => ({
+    const traces = metrics.map((metric, idx) => ({
         x: benchmarkModels.map(model => model.Model),
         y: benchmarkModels.map(model => model[metric] * 100),
         name: metric,
-        type: 'bar'
+        type: 'bar',
+        marker: {
+            color: palette[idx],
+            opacity: 0.9
+        },
+        hovertemplate: '%{x}<br>' + metric + ': %{y:.2f}%<extra></extra>'
     }));
 
     Plotly.newPlot('benchmarkChart', traces, {
         barmode: 'group',
+        paper_bgcolor: 'rgba(0,0,0,0)',
+        plot_bgcolor: 'rgba(0,0,0,0)',
+        font: {
+            family: 'Plus Jakarta Sans, sans-serif',
+            color: '#cbd5e1',
+            size: 12
+        },
         yaxis: {
             title: 'Performance (%)',
-            range: [0, 100]
+            range: [0, 100],
+            gridcolor: 'rgba(255,255,255,0.08)',
+            zerolinecolor: 'rgba(255,255,255,0.12)'
         },
         xaxis: {
-            title: 'Modèles'
+            title: 'Modèles',
+            gridcolor: 'rgba(255,255,255,0.04)'
         },
         legend: {
-            orientation: 'h'
+            orientation: 'h',
+            y: 1.12,
+            x: 0.5,
+            xanchor: 'center'
         },
-        margin: {
-            b: 90
-        }
+        margin: { t: 40, r: 20, b: 80, l: 60 }
     }, {
-        responsive: true
+        responsive: true,
+        displayModeBar: true,
+        displaylogo: false
     });
 </script>
-
-</body>
-</html>
+{% endblock %}

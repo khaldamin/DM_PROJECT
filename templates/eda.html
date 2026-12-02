@@ -1,63 +1,91 @@
+{% extends "base.html" %}
 
-<!DOCTYPE html>
-<html lang="fr">
-<head>
-    <meta charset="UTF-8">
-    <title>Exploratory Data Analysis</title>
-    <style>
-        body {
-            font-family: Arial, sans-serif;
-            background: #f4f6f9;
-            margin: 0;
-            padding: 30px;
-        }
+{% block title %}Cupid AI — Exploratory Data Analysis{% endblock %}
 
-        h1 {
-            text-align: center;
-            color: #263445;
-        }
-
-        .graphs {
-            display: grid;
-            grid-template-columns: repeat(2, 1fr);
-            gap: 25px;
-            margin-top: 30px;
-        }
-
-        .graph {
-            background: white;
-            padding: 15px;
-            border-radius: 12px;
-            box-shadow: 0 3px 10px rgba(0,0,0,0.08);
-            min-width: 0;
-        }
-
-        .back {
-            text-decoration: none;
-            color: #2563eb;
-        }
-
-        @media (max-width: 850px) {
-            .graphs {
-                grid-template-columns: 1fr;
-            }
-        }
-    </style>
-</head>
-
-<body>
-
-<a href="/" class="back">← Retour à l'accueil</a>
-
-<h1>Exploratory Data Analysis</h1>
-
-<div class="graphs">
-    {% for graph in graph_html %}
-        <div class="graph">
-            {{ graph | safe }}
+{% block content %}
+<section class="page-hero">
+    <div>
+        <span class="eyebrow-badge plum">
+            <i class="fa-solid fa-chart-area" aria-hidden="true"></i>
+            Interactive Visual Exploration
+        </span>
+        <h1 class="page-title">Exploratory <span class="text-gradient">Data Analysis</span></h1>
+        <p class="page-subtitle">
+            Interactive Plotly distributions, correlation heatmaps, career &amp; love-language breakdowns, and relationship longevity patterns across the dataset.
+        </p>
+    </div>
+    <div class="hero-actions">
+        <div class="chart-controls" role="group" aria-label="Chart layout toggle">
+            <button type="button" class="tab-btn active" id="btnGridTwo"><i class="fa-solid fa-grip" aria-hidden="true"></i> 2 Columns</button>
+            <button type="button" class="tab-btn" id="btnGridOne"><i class="fa-solid fa-square" aria-hidden="true"></i> Focus View</button>
         </div>
-    {% endfor %}
-</div>
+    </div>
+</section>
 
-</body>
-</html>
+<section class="eda-grid" id="edaGraphsGrid" aria-label="Exploratory Data Analysis Charts">
+    {% for graph in graph_html %}
+    <article class="glass-card eda-card">
+        {{ graph | safe }}
+    </article>
+    {% endfor %}
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const grid = document.getElementById('edaGraphsGrid');
+    const btnTwo = document.getElementById('btnGridTwo');
+    const btnOne = document.getElementById('btnGridOne');
+
+    const resizeAllPlotly = () => {
+        if (typeof Plotly === 'undefined') return;
+        document.querySelectorAll('#edaGraphsGrid .plotly-graph-div').forEach((div) => {
+            try {
+                Plotly.Plots.resize(div);
+            } catch (_e) {}
+        });
+    };
+
+    // Harmonize server-generated Plotly charts with the dark glass UI
+    const styleAllPlotly = () => {
+        if (typeof Plotly === 'undefined') return;
+        document.querySelectorAll('#edaGraphsGrid .plotly-graph-div').forEach((div) => {
+            try {
+                Plotly.relayout(div, {
+                    paper_bgcolor: 'rgba(0,0,0,0)',
+                    plot_bgcolor: 'rgba(9,12,20,0.45)',
+                    'font.color': '#cbd5e1',
+                    'font.family': 'Plus Jakarta Sans, sans-serif',
+                    'title.font.color': '#f8fafc',
+                    'title.font.family': 'Outfit, sans-serif',
+                    'title.font.size': 16,
+                    'xaxis.gridcolor': 'rgba(255,255,255,0.08)',
+                    'yaxis.gridcolor': 'rgba(255,255,255,0.08)',
+                    'xaxis.zerolinecolor': 'rgba(255,255,255,0.14)',
+                    'yaxis.zerolinecolor': 'rgba(255,255,255,0.14)'
+                });
+            } catch (_e) {}
+        });
+    };
+
+    // Apply after embedded Plotly scripts finish initializing
+    setTimeout(styleAllPlotly, 150);
+
+    if (btnTwo && btnOne && grid) {
+        btnTwo.addEventListener('click', () => {
+            grid.classList.remove('single-col');
+            btnTwo.classList.add('active');
+            btnOne.classList.remove('active');
+            setTimeout(resizeAllPlotly, 60);
+        });
+        btnOne.addEventListener('click', () => {
+            grid.classList.add('single-col');
+            btnOne.classList.add('active');
+            btnTwo.classList.remove('active');
+            setTimeout(resizeAllPlotly, 60);
+        });
+    }
+});
+</script>
+{% endblock %}

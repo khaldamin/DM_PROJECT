@@ -1,278 +1,118 @@
+{% extends "base.html" %}
 
-<!DOCTYPE html>
-<html lang="fr">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Statistical Analysis | Cupid</title>
+{% block title %}Cupid AI — Statistical Hypothesis Analysis{% endblock %}
 
-    <style>
-        * {
-            box-sizing: border-box;
-        }
-
-        body {
-            margin: 0;
-            padding: 30px;
-            font-family: Arial, sans-serif;
-            background: #f4f6fa;
-            color: #263445;
-        }
-
-        .container {
-            max-width: 1250px;
-            margin: auto;
-        }
-
-        .back {
-            color: #2563eb;
-            text-decoration: none;
-            font-weight: 600;
-        }
-
-        header {
-            margin: 30px 0;
-        }
-
-        header h1 {
-            font-size: 30px;
-            margin-bottom: 8px;
-        }
-
-        header p {
-            color: #64748b;
-            line-height: 1.6;
-        }
-
-        .summary {
-            display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            gap: 18px;
-            margin-bottom: 30px;
-        }
-
-        .summary-card {
-            background: white;
-            padding: 22px;
-            border-radius: 12px;
-            box-shadow: 0 3px 12px rgba(0,0,0,0.05);
-        }
-
-        .summary-card span {
-            color: #64748b;
-            font-size: 14px;
-        }
-
-        .summary-card h2 {
-            margin: 10px 0 0;
-            font-size: 28px;
-        }
-
-        .tests {
-            display: grid;
-            grid-template-columns: repeat(2, 1fr);
-            gap: 22px;
-        }
-
-        .test-card {
-            background: white;
-            padding: 25px;
-            border-radius: 14px;
-            box-shadow: 0 3px 12px rgba(0,0,0,0.05);
-            border-top: 4px solid #64748b;
-        }
-
-        .test-card h2 {
-            font-size: 20px;
-            margin-top: 0;
-        }
-
-        .objective {
-            color: #64748b;
-            line-height: 1.5;
-            min-height: 45px;
-        }
-
-        .hypothesis {
-            background: #f8fafc;
-            padding: 13px;
-            border-radius: 8px;
-            margin: 12px 0;
-            line-height: 1.5;
-            font-size: 14px;
-        }
-
-        .metrics {
-            display: flex;
-            gap: 12px;
-            margin: 20px 0;
-        }
-
-        .metric {
-            flex: 1;
-            background: #f1f5f9;
-            padding: 15px;
-            border-radius: 9px;
-        }
-
-        .metric span {
-            color: #64748b;
-            font-size: 12px;
-        }
-
-        .metric strong {
-            display: block;
-            margin-top: 8px;
-            font-size: 19px;
-            overflow-wrap: anywhere;
-        }
-
-        .result {
-            padding: 13px;
-            border-radius: 8px;
-            font-size: 14px;
-            line-height: 1.5;
-        }
-
-        .significant {
-            background: #dcfce7;
-            color: #166534;
-        }
-
-        .not-significant {
-            background: #fef3c7;
-            color: #92400e;
-        }
-
-        .footer-note {
-            margin-top: 30px;
-            padding: 18px;
-            background: white;
-            border-radius: 10px;
-            color: #64748b;
-            line-height: 1.6;
-            font-size: 14px;
-        }
-
-        @media(max-width: 800px) {
-            .tests {
-                grid-template-columns: 1fr;
-            }
-
-            .summary {
-                grid-template-columns: 1fr;
-            }
-        }
-
-    </style>
-</head>
-
-<body>
-
-<div class="container">
-
-    <a href="/" class="back">← Back to Dashboard</a>
-
-    <header>
-        <h1>Formal Statistical Analysis</h1>
-        <p>
-            Statistical hypothesis testing to investigate relationships
-            between profile characteristics, compatibility and
-            relationship longevity.
+{% block content %}
+<section class="page-hero">
+    <div>
+        <span class="eyebrow-badge">
+            <i class="fa-solid fa-square-root-variable" aria-hidden="true"></i>
+            Inferential Hypothesis Testing
+        </span>
+        <h1 class="page-title">Formal <span class="text-gradient">Statistical Analysis</span></h1>
+        <p class="page-subtitle">
+            Non-parametric and categorical hypothesis tests investigating associations between profile attributes, compatibility outcomes, and relationship longevity.
         </p>
-    </header>
+    </div>
+    <div class="hero-actions">
+        <a href="/eda" class="btn-secondary">
+            <i class="fa-solid fa-chart-area" aria-hidden="true"></i> Exploratory Charts
+        </a>
+        <a href="/dataquality" class="btn-secondary">
+            <i class="fa-solid fa-database" aria-hidden="true"></i> Data Quality
+        </a>
+    </div>
+</section>
 
-    <section class="summary">
+<!-- Summary KPIs -->
+{% set sig_count = results|selectattr('p_value', 'lt', 0.05)|list|length %}
+<section class="kpi-grid" aria-label="Statistical Testing Summary">
+    <article class="kpi-card">
+        <div class="kpi-top">
+            <span class="kpi-label">Statistical Tests</span>
+            <span class="kpi-icon cyan" aria-hidden="true"><i class="fa-solid fa-vials"></i></span>
+        </div>
+        <div class="kpi-value">{{ results|length }}</div>
+        <div class="kpi-meta">Hypothesis procedures executed</div>
+    </article>
 
-        <div class="summary-card">
-            <span>Statistical Tests</span>
-            <h2>{{ results|length }}</h2>
+    <article class="kpi-card">
+        <div class="kpi-top">
+            <span class="kpi-label">Significance Level</span>
+            <span class="kpi-icon plum" aria-hidden="true"><i class="fa-solid fa-sliders"></i></span>
+        </div>
+        <div class="kpi-value">&alpha; = 0.05</div>
+        <div class="kpi-meta">95% confidence threshold</div>
+    </article>
+
+    <article class="kpi-card">
+        <div class="kpi-top">
+            <span class="kpi-label">Significant Results</span>
+            <span class="kpi-icon success" aria-hidden="true"><i class="fa-solid fa-circle-check"></i></span>
+        </div>
+        <div class="kpi-value accent">{{ sig_count }} / {{ results|length }}</div>
+        <div class="kpi-meta">Tests rejecting H&#8320; (p &lt; 0.05)</div>
+    </article>
+</section>
+
+<!-- Hypothesis Tests Grid -->
+<section class="tests-grid" aria-label="Statistical Test Cards">
+    {% for test in results %}
+    {% set is_sig = test.p_value < 0.05 %}
+    <article class="glass-card test-card {% if is_sig %}is-significant{% else %}not-significant{% endif %}">
+        <div>
+            <div class="card-title-row" style="margin-bottom: 10px;">
+                <h2><i class="fa-solid fa-flask" aria-hidden="true"></i> {{ test.name }}</h2>
+                <span class="pill {% if is_sig %}pill-success{% else %}pill-warning{% endif %}">
+                    {% if is_sig %}p &lt; 0.05 &bull; Significant{% else %}p &ge; 0.05 &bull; Non-significant{% endif %}
+                </span>
+            </div>
+            <p class="test-objective">{{ test.objective }}</p>
         </div>
 
-        <div class="summary-card">
-            <span>Significance Level</span>
-            <h2>α = 0.05</h2>
-        </div>
-
-        <div class="summary-card">
-            <span>Significant Results</span>
-            <h2>{{ results|selectattr('p_value', 'lt', 0.05)|list|length }}</h2>
-        </div>
-
-    </section>
-
-    <section class="tests">
-
-        {% for test in results %}
-
-        <div class="test-card">
-
-            <h2>{{ test.name }}</h2>
-
-            <p class="objective">
-                {{ test.objective }}
-            </p>
-
-            <div class="hypothesis">
-                <strong>H₀ — Null hypothesis</strong><br>
+        <div class="hypothesis-stack">
+            <div class="hypothesis-box">
+                <strong>H&#8320; &mdash; Null Hypothesis</strong>
                 {{ test.h0 }}
             </div>
-
-            <div class="hypothesis">
-                <strong>H₁ — Alternative hypothesis</strong><br>
+            <div class="hypothesis-box">
+                <strong>H&#8321; &mdash; Alternative Hypothesis</strong>
                 {{ test.h1 }}
             </div>
-
-            <div class="metrics">
-
-                <div class="metric">
-                    <span>Test Statistic</span>
-                    <strong>{{ test.statistic }}</strong>
-                </div>
-
-                <div class="metric">
-                    <span>P-value</span>
-                    <strong>{{ test.p_value }}</strong>
-                </div>
-
-            </div>
-
-            <div class="result
-                {% if test.p_value < 0.05 %}
-                    significant
-                {% else %}
-                    not-significant
-                {% endif %}">
-
-                <strong>
-                    {% if test.p_value < 0.05 %}
-                        Statistically significant
-                    {% else %}
-                        Not statistically significant
-                    {% endif %}
-                </strong>
-
-                <br>
-
-                {{ test.conclusion }}
-
-            </div>
-
         </div>
 
-        {% endfor %}
+        <div class="stat-metrics-pair">
+            <div class="stat-tile">
+                <span>Test Statistic</span>
+                <strong>{{ test.statistic }}</strong>
+            </div>
+            <div class="stat-tile">
+                <span>P-Value</span>
+                <strong>{{ test.p_value }}</strong>
+            </div>
+        </div>
 
-    </section>
+        <div class="stat-conclusion {% if is_sig %}significant{% else %}not-significant{% endif %}">
+            <strong>
+                {% if is_sig %}
+                    <i class="fa-solid fa-circle-check" aria-hidden="true"></i> Statistically significant
+                {% else %}
+                    <i class="fa-solid fa-circle-info" aria-hidden="true"></i> Not statistically significant
+                {% endif %}
+            </strong><br>
+            {{ test.conclusion }}
+        </div>
+    </article>
+    {% endfor %}
+</section>
 
-    <div class="footer-note">
-        <strong>Interpretation note:</strong>
-        A p-value below 0.05 indicates statistically significant
-        evidence against the null hypothesis at the 5% significance
-        level. Statistical significance does not necessarily imply
-        practical importance or causation.
+<section class="glass-card" style="margin-top: 28px;">
+    <div class="alert-banner info" style="margin-top: 0;">
+        <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+        <div>
+            <strong>Interpretation note:</strong>
+            A p-value below 0.05 indicates statistically significant evidence against the null hypothesis at the 5% significance level. Statistical significance does not necessarily imply practical importance or causation, especially on large sample sizes.
+        </div>
     </div>
-
-</div>
-
-</body>
-</html>
+</section>
+{% endblock %}

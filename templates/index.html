@@ -1,319 +1,511 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Cupid AI - Relationship Matchmaking & Compatibility Predictor</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="/static/css/style.css">
-</head>
-<body>
-    <div class="background-globes">
-        <div class="globe globe-1"></div>
-        <div class="globe globe-2"></div>
-        <div class="globe globe-3"></div>
+{% extends "base.html" %}
+
+{% block title %}Cupid AI — Relationship Matchmaking &amp; Compatibility Predictor{% endblock %}
+
+{% block content %}
+<section class="page-hero centered">
+    <span class="eyebrow-badge">
+        <i class="fa-solid fa-sparkles" aria-hidden="true"></i>
+        AI Relationship Intelligence
+    </span>
+    <h1 class="page-title">Predict Couple <span class="text-gradient">Compatibility</span> with Explainable ML</h1>
+    <p class="page-subtitle">
+        Configure Partner A and Partner B psychometric profiles across Big 5 dimensions, lifestyle rhythm, and love languages to evaluate long-term synergy with live SHAP attribution.
+    </p>
+    <div class="hero-badges">
+        <span class="hero-pill"><i class="fa-solid fa-brain" aria-hidden="true"></i> Tuned XGBoost Pipeline</span>
+        <span class="hero-pill"><i class="fa-solid fa-chart-radar" aria-hidden="true"></i> Big 5 Psychometric Analytics</span>
+        <span class="hero-pill"><i class="fa-solid fa-magnifying-glass-chart" aria-hidden="true"></i> Live SHAP Explainability</span>
+        <span class="hero-pill"><i class="fa-solid fa-shield-heart" aria-hidden="true"></i> 100k Dyads Trained</span>
+    </div>
+</section>
+
+<!-- Quick Match Presets & Batch Inference -->
+<section class="quick-actions-grid" aria-label="Quick Actions">
+    <div class="glass-card presets-card">
+        <h2><i class="fa-solid fa-bolt" aria-hidden="true"></i> Quick Match Presets</h2>
+        <p class="presets-sub">Load realistic relationship scenarios to test how the ML model responds across different trait dynamics.</p>
+        <div class="preset-buttons" role="group" aria-label="Match scenario presets">
+            <button type="button" class="btn-preset" data-preset="perfect" onclick="loadPreset('perfect')">
+                <span class="btn-preset-title"><i class="fa-solid fa-gem" aria-hidden="true"></i> Perfect Harmony</span>
+                <span class="btn-preset-desc">Aligned traits &amp; love language</span>
+            </button>
+            <button type="button" class="btn-preset" data-preset="balanced" onclick="loadPreset('balanced')">
+                <span class="btn-preset-title"><i class="fa-solid fa-scale-balanced" aria-hidden="true"></i> Balanced Duo</span>
+                <span class="btn-preset-desc">Steady &amp; complementary</span>
+            </button>
+            <button type="button" class="btn-preset" data-preset="opposites" onclick="loadPreset('opposites')">
+                <span class="btn-preset-title"><i class="fa-solid fa-yin-yang" aria-hidden="true"></i> Opposites Attract</span>
+                <span class="btn-preset-desc">Contrasting energy &amp; rhythm</span>
+            </button>
+            <button type="button" class="btn-preset" data-preset="clash" onclick="loadPreset('clash')">
+                <span class="btn-preset-title"><i class="fa-solid fa-fire-flame-curved" aria-hidden="true"></i> High Friction</span>
+                <span class="btn-preset-desc">Divergent values &amp; lifestyle</span>
+            </button>
+        </div>
     </div>
 
-    <div class="app-container">
-        <!-- Header -->
-        <header class="main-header">
-            <div class="logo-container">
-                <i class="fa-solid fa-heart-pulse logo-icon"></i>
-                <h1 class="logo-text">Cupid <span>AI</span></h1>
-            </div>
-            <p class="subtitle">Advanced Machine Learning & Data Mining for Relationship Compatibility Prediction</p>
-            <div class="header-badges">
-                <span class="badge"><i class="fa-solid fa-brain"></i> XGBoost Powered</span>
-                <span class="badge"><i class="fa-solid fa-chart-line"></i> Big 5 Trait Analytics</span>
-                <span class="badge"><i class="fa-solid fa-shield-heart"></i> 100k Pairs Trained</span>
-            </div>
-        </header>
+    <div class="glass-card batch-callout-card">
+        <div>
+            <h2><i class="fa-solid fa-file-csv" aria-hidden="true"></i> Batch Inference</h2>
+            <p class="presets-sub">
+                Have multiple couples in a dataset? Upload a CSV file to generate batch predictions and export scored results.
+            </p>
+        </div>
+        <div>
+            <a href="{{ url_for('batch_inference') }}" class="btn-secondary" style="width: 100%;">
+                <i class="fa-solid fa-upload" aria-hidden="true"></i>
+                Open Batch CSV Predictor
+            </a>
+        </div>
+    </div>
+</section>
 
-        <!-- Main Content -->
-        <main class="main-content">
-            <!-- Quick Preset Selectors -->
-            <section class="presets-section glass-card">
-                <h3><i class="fa-solid fa-bolt"></i> Quick Match Presets</h3>
-                <div class="preset-buttons">
-                    <button type="button" class="btn-preset" onclick="loadPreset('perfect')">
-                        <i class="fa-solid fa-gem"></i> Perfect Harmony
-                    </button>
-                    <button type="button" class="btn-preset" onclick="loadPreset('balanced')">
-                        <i class="fa-solid fa-scale-balanced"></i> Balanced Duo
-                    </button>
-                    <button type="button" class="btn-preset" onclick="loadPreset('opposites')">
-                        <i class="fa-solid fa-yin-yang"></i> Opposites Attract
-                    </button>
-                    <button type="button" class="btn-preset" onclick="loadPreset('clash')">
-                        <i class="fa-solid fa-fire-flame-curved"></i> High Friction
-                    </button>
-                </div>
-            </section>
+<!-- Profiles Form -->
+<form id="compatibilityForm" onsubmit="event.preventDefault(); predictCompatibility();" novalidate>
+    <div class="profile-toolbar">
+        <div class="profile-toolbar-title">
+            <i class="fa-solid fa-sliders" aria-hidden="true"></i>
+            <span>Customize Partner Profiles &amp; Behavioral Traits</span>
+        </div>
+        <div class="profile-toolbar-actions">
+            <button type="button" class="btn-secondary" onclick="swapPartners()">
+                <i class="fa-solid fa-right-left" aria-hidden="true"></i> Swap A &harr; B
+            </button>
+            <button type="button" class="btn-ghost" onclick="resetProfiles()">
+                <i class="fa-solid fa-rotate-left" aria-hidden="true"></i> Reset
+            </button>
+        </div>
+    </div>
 
-            <!-- Batch Inference Section -->
-            <section class="presets-section glass-card">
-                <h3>
-                    <i class="fa-solid fa-file-csv"></i>
-                    Batch Inference
-                </h3>
-
-                <p>
-                    Upload a CSV file to predict compatibility
-                    for multiple couples simultaneously.
-                </p>
-
-                <a href="{{ url_for('batch_inference') }}" class="btn-primary">
-                    <i class="fa-solid fa-upload"></i>
-                    Open Batch Inference
-                </a>
-            </section>
-
-            <!-- Profiles Form Grid -->
-            <form id="compatibilityForm" onsubmit="event.preventDefault(); predictCompatibility();">
-                <div class="profiles-grid">
-                    <!-- Partner A Card -->
-                    <div class="glass-card profile-card partner-a">
-                        <div class="card-header">
-                            <div class="avatar-icon"><i class="fa-solid fa-user-large"></i></div>
-                            <h2>Partner A (You)</h2>
-                        </div>
-
-                        <div class="form-group">
-                            <label><i class="fa-solid fa-cake-candles"></i> Age</label>
-                            <input type="number" id="a_age" min="18" max="55" value="28" required>
-                        </div>
-
-                        <div class="form-row">
-                            <div class="form-group">
-                                <label><i class="fa-solid fa-graduation-cap"></i> Education Level</label>
-                                <select id="a_education">
-                                    <option value="1">High School (1)</option>
-                                    <option value="2">Bachelor (2)</option>
-                                    <option value="3" selected>Master (3)</option>
-                                    <option value="4">Doctorate (4)</option>
-                                </select>
-                            </div>
-                            <div class="form-group">
-                                <label><i class="fa-solid fa-location-dot"></i> Location</label>
-                                <select id="a_location">
-                                    <option value="Urban" selected>Urban</option>
-                                    <option value="Suburban">Suburban</option>
-                                    <option value="Rural">Rural</option>
-                                </select>
-                            </div>
-                        </div>
-
-                        <div class="form-row">
-                            <div class="form-group">
-                                <label><i class="fa-solid fa-briefcase"></i> Career Field</label>
-                                <select id="a_career_field">
-                                    <option value="Tech" selected>Tech</option>
-                                    <option value="Healthcare">Healthcare</option>
-                                    <option value="Finance">Finance</option>
-                                    <option value="Education">Education</option>
-                                    <option value="Creative Arts">Creative Arts</option>
-                                    <option value="Engineering">Engineering</option>
-                                    <option value="Marketing">Marketing</option>
-                                    <option value="Law">Law</option>
-                                    <option value="Science">Science</option>
-                                    <option value="Entrepreneurship">Entrepreneurship</option>
-                                </select>
-                            </div>
-                            <div class="form-group">
-                                <label><i class="fa-solid fa-heart"></i> Love Language</label>
-                                <select id="a_love_language">
-                                    <option value="Quality Time" selected>Quality Time</option>
-                                    <option value="Words of Affirmation">Words of Affirmation</option>
-                                    <option value="Physical Touch">Physical Touch</option>
-                                    <option value="Acts of Service">Acts of Service</option>
-                                    <option value="Receiving Gifts">Receiving Gifts</option>
-                                </select>
-                            </div>
-                        </div>
-
-                        <!-- Sliders -->
-                        <div class="traits-section">
-                            <h4>Personality & Behavioral Traits (1-10)</h4>
-                            
-                            <div class="slider-group">
-                                <div class="slider-label"><span>Openness to Experience</span><strong id="val_a_openness">7.5</strong></div>
-                                <input type="range" id="a_openness" min="1" max="10" step="0.5" value="7.5" oninput="updateVal('a_openness')">
-                            </div>
-
-                            <div class="slider-group">
-                                <div class="slider-label"><span>Extraversion</span><strong id="val_a_extraversion">6.0</strong></div>
-                                <input type="range" id="a_extraversion" min="1" max="10" step="0.5" value="6.0" oninput="updateVal('a_extraversion')">
-                            </div>
-
-                            <div class="slider-group">
-                                <div class="slider-label"><span>Agreeableness</span><strong id="val_a_agreeableness">8.0</strong></div>
-                                <input type="range" id="a_agreeableness" min="1" max="10" step="0.5" value="8.0" oninput="updateVal('a_agreeableness')">
-                            </div>
-
-                            <div class="slider-group">
-                                <div class="slider-label"><span>Conscientiousness</span><strong id="val_a_conscientiousness">7.0</strong></div>
-                                <input type="range" id="a_conscientiousness" min="1" max="10" step="0.5" value="7.0" oninput="updateVal('a_conscientiousness')">
-                            </div>
-
-                            <div class="slider-group">
-                                <div class="slider-label"><span>Career Ambition</span><strong id="val_a_career_ambition">8.0</strong></div>
-                                <input type="range" id="a_career_ambition" min="1" max="10" step="0.5" value="8.0" oninput="updateVal('a_career_ambition')">
-                            </div>
-
-                            <div class="slider-group">
-                                <div class="slider-label"><span>Chronotype (Early Bird 1 -> Night Owl 10)</span><strong id="val_a_chronotype">5.0</strong></div>
-                                <input type="range" id="a_chronotype" min="1" max="10" step="0.5" value="5.0" oninput="updateVal('a_chronotype')">
-                            </div>
-
-                            <div class="slider-group">
-                                <div class="slider-label"><span>Spontaneity</span><strong id="val_a_spontaneity">6.5</strong></div>
-                                <input type="range" id="a_spontaneity" min="1" max="10" step="0.5" value="6.5" oninput="updateVal('a_spontaneity')">
-                            </div>
-
-                            <div class="slider-group">
-                                <div class="slider-label"><span>Emotional Expressiveness</span><strong id="val_a_emotional_expressiveness">7.0</strong></div>
-                                <input type="range" id="a_emotional_expressiveness" min="1" max="10" step="0.5" value="7.0" oninput="updateVal('a_emotional_expressiveness')">
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Partner B Card -->
-                    <div class="glass-card profile-card partner-b">
-                        <div class="card-header">
-                            <div class="avatar-icon partner-b-icon"><i class="fa-solid fa-heart"></i></div>
-                            <h2>Partner B (Match)</h2>
-                        </div>
-
-                        <div class="form-group">
-                            <label><i class="fa-solid fa-cake-candles"></i> Age</label>
-                            <input type="number" id="b_age" min="18" max="55" value="27" required>
-                        </div>
-
-                        <div class="form-row">
-                            <div class="form-group">
-                                <label><i class="fa-solid fa-graduation-cap"></i> Education Level</label>
-                                <select id="b_education">
-                                    <option value="1">High School (1)</option>
-                                    <option value="2">Bachelor (2)</option>
-                                    <option value="3" selected>Master (3)</option>
-                                    <option value="4">Doctorate (4)</option>
-                                </select>
-                            </div>
-                            <div class="form-group">
-                                <label><i class="fa-solid fa-location-dot"></i> Location</label>
-                                <select id="b_location">
-                                    <option value="Urban" selected>Urban</option>
-                                    <option value="Suburban">Suburban</option>
-                                    <option value="Rural">Rural</option>
-                                </select>
-                            </div>
-                        </div>
-
-                        <div class="form-row">
-                            <div class="form-group">
-                                <label><i class="fa-solid fa-briefcase"></i> Career Field</label>
-                                <select id="b_career_field">
-                                    <option value="Tech">Tech</option>
-                                    <option value="Healthcare" selected>Healthcare</option>
-                                    <option value="Finance">Finance</option>
-                                    <option value="Education">Education</option>
-                                    <option value="Creative Arts">Creative Arts</option>
-                                    <option value="Engineering">Engineering</option>
-                                    <option value="Marketing">Marketing</option>
-                                    <option value="Law">Law</option>
-                                    <option value="Science">Science</option>
-                                    <option value="Entrepreneurship">Entrepreneurship</option>
-                                </select>
-                            </div>
-                            <div class="form-group">
-                                <label><i class="fa-solid fa-heart"></i> Love Language</label>
-                                <select id="b_love_language">
-                                    <option value="Quality Time" selected>Quality Time</option>
-                                    <option value="Words of Affirmation">Words of Affirmation</option>
-                                    <option value="Physical Touch">Physical Touch</option>
-                                    <option value="Acts of Service">Acts of Service</option>
-                                    <option value="Receiving Gifts">Receiving Gifts</option>
-                                </select>
-                            </div>
-                        </div>
-
-                        <!-- Sliders -->
-                        <div class="traits-section">
-                            <h4>Personality & Behavioral Traits (1-10)</h4>
-                            
-                            <div class="slider-group">
-                                <div class="slider-label"><span>Openness to Experience</span><strong id="val_b_openness">7.0</strong></div>
-                                <input type="range" id="b_openness" min="1" max="10" step="0.5" value="7.0" oninput="updateVal('b_openness')">
-                            </div>
-
-                            <div class="slider-group">
-                                <div class="slider-label"><span>Extraversion</span><strong id="val_b_extraversion">6.5</strong></div>
-                                <input type="range" id="b_extraversion" min="1" max="10" step="0.5" value="6.5" oninput="updateVal('b_extraversion')">
-                            </div>
-
-                            <div class="slider-group">
-                                <div class="slider-label"><span>Agreeableness</span><strong id="val_b_agreeableness">8.5</strong></div>
-                                <input type="range" id="b_agreeableness" min="1" max="10" step="0.5" value="8.5" oninput="updateVal('b_agreeableness')">
-                            </div>
-
-                            <div class="slider-group">
-                                <div class="slider-label"><span>Conscientiousness</span><strong id="val_b_conscientiousness">7.5</strong></div>
-                                <input type="range" id="b_conscientiousness" min="1" max="10" step="0.5" value="7.5" oninput="updateVal('b_conscientiousness')">
-                            </div>
-
-                            <div class="slider-group">
-                                <div class="slider-label"><span>Career Ambition</span><strong id="val_b_career_ambition">7.5</strong></div>
-                                <input type="range" id="b_career_ambition" min="1" max="10" step="0.5" value="7.5" oninput="updateVal('b_career_ambition')">
-                            </div>
-
-                            <div class="slider-group">
-                                <div class="slider-label"><span>Chronotype (Early Bird 1 -> Night Owl 10)</span><strong id="val_b_chronotype">5.5</strong></div>
-                                <input type="range" id="b_chronotype" min="1" max="10" step="0.5" value="5.5" oninput="updateVal('b_chronotype')">
-                            </div>
-
-                            <div class="slider-group">
-                                <div class="slider-label"><span>Spontaneity</span><strong id="val_b_spontaneity">6.0</strong></div>
-                                <input type="range" id="b_spontaneity" min="1" max="10" step="0.5" value="6.0" oninput="updateVal('b_spontaneity')">
-                            </div>
-
-                            <div class="slider-group">
-                                <div class="slider-label"><span>Emotional Expressiveness</span><strong id="val_b_emotional_expressiveness">7.5</strong></div>
-                                <input type="range" id="b_emotional_expressiveness" min="1" max="10" step="0.5" value="7.5" oninput="updateVal('b_emotional_expressiveness')">
-                            </div>
-                        </div>
+    <div class="profiles-grid">
+        <!-- Partner A Card -->
+        <section class="glass-card profile-card partner-a" aria-labelledby="partnerAHeading">
+            <div class="card-header">
+                <div class="card-header-left">
+                    <div class="avatar-icon" aria-hidden="true"><i class="fa-solid fa-user-large"></i></div>
+                    <div>
+                        <h2 id="partnerAHeading">Partner A (You)</h2>
                     </div>
                 </div>
+                <span class="card-role-tag">Profile A</span>
+            </div>
 
-                <!-- Submit Button -->
-                <div class="cta-container">
-                    <button type="submit" class="btn-primary" id="btnPredict">
-                        <i class="fa-solid fa-wand-magic-sparkles"></i> Calculate Compatibility & Predict Match
-                    </button>
+            <div class="form-group">
+                <label for="a_age"><i class="fa-solid fa-cake-candles" aria-hidden="true"></i> Age (18–55)</label>
+                <input type="number" id="a_age" min="18" max="55" step="1" value="28" required>
+                <span class="input-error-text" id="err_a_age">Enter a whole age between 18 and 55.</span>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="a_education"><i class="fa-solid fa-graduation-cap" aria-hidden="true"></i> Education Level</label>
+                    <select id="a_education">
+                        <option value="1">High School (1)</option>
+                        <option value="2">Bachelor (2)</option>
+                        <option value="3" selected>Master (3)</option>
+                        <option value="4">Doctorate (4)</option>
+                    </select>
                 </div>
-                <p id="predictionError" class="error-message" role="alert" hidden></p>
-            </form>
+                <div class="form-group">
+                    <label for="a_location"><i class="fa-solid fa-location-dot" aria-hidden="true"></i> Location</label>
+                    <select id="a_location">
+                        <option value="Urban" selected>Urban</option>
+                        <option value="Suburban">Suburban</option>
+                        <option value="Rural">Rural</option>
+                    </select>
+                </div>
+            </div>
 
-            
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="a_career_field"><i class="fa-solid fa-briefcase" aria-hidden="true"></i> Career Field</label>
+                    <select id="a_career_field">
+                        <option value="Tech" selected>Tech</option>
+                        <option value="Healthcare">Healthcare</option>
+                        <option value="Finance">Finance</option>
+                        <option value="Education">Education</option>
+                        <option value="Creative Arts">Creative Arts</option>
+                        <option value="Engineering">Engineering</option>
+                        <option value="Marketing">Marketing</option>
+                        <option value="Law">Law</option>
+                        <option value="Science">Science</option>
+                        <option value="Entrepreneurship">Entrepreneurship</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="a_love_language"><i class="fa-solid fa-heart" aria-hidden="true"></i> Love Language</label>
+                    <select id="a_love_language">
+                        <option value="Quality Time" selected>Quality Time</option>
+                        <option value="Words of Affirmation">Words of Affirmation</option>
+                        <option value="Physical Touch">Physical Touch</option>
+                        <option value="Acts of Service">Acts of Service</option>
+                        <option value="Receiving Gifts">Receiving Gifts</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="traits-section">
+                <h4><i class="fa-solid fa-brain" aria-hidden="true"></i> Personality &amp; Behavioral Traits (1–10)</h4>
+
+                <div class="slider-group">
+                    <div class="slider-label"><label for="a_openness">Openness to Experience</label><strong class="slider-val-badge" id="val_a_openness">7.5</strong></div>
+                    <input type="range" id="a_openness" min="1" max="10" step="0.5" value="7.5" oninput="updateVal('a_openness')">
+                    <div class="slider-anchors"><span>Conventional</span><span>Curious &amp; Inventive</span></div>
+                </div>
+
+                <div class="slider-group">
+                    <div class="slider-label"><label for="a_extraversion">Extraversion</label><strong class="slider-val-badge" id="val_a_extraversion">6.0</strong></div>
+                    <input type="range" id="a_extraversion" min="1" max="10" step="0.5" value="6.0" oninput="updateVal('a_extraversion')">
+                    <div class="slider-anchors"><span>Introverted</span><span>Outgoing &amp; Social</span></div>
+                </div>
+
+                <div class="slider-group">
+                    <div class="slider-label"><label for="a_agreeableness">Agreeableness</label><strong class="slider-val-badge" id="val_a_agreeableness">8.0</strong></div>
+                    <input type="range" id="a_agreeableness" min="1" max="10" step="0.5" value="8.0" oninput="updateVal('a_agreeableness')">
+                    <div class="slider-anchors"><span>Direct</span><span>Warm &amp; Empathetic</span></div>
+                </div>
+
+                <div class="slider-group">
+                    <div class="slider-label"><label for="a_conscientiousness">Conscientiousness</label><strong class="slider-val-badge" id="val_a_conscientiousness">7.0</strong></div>
+                    <input type="range" id="a_conscientiousness" min="1" max="10" step="0.5" value="7.0" oninput="updateVal('a_conscientiousness')">
+                    <div class="slider-anchors"><span>Flexible</span><span>Organized &amp; Driven</span></div>
+                </div>
+
+                <div class="slider-group">
+                    <div class="slider-label"><label for="a_career_ambition">Career Ambition</label><strong class="slider-val-badge" id="val_a_career_ambition">8.0</strong></div>
+                    <input type="range" id="a_career_ambition" min="1" max="10" step="0.5" value="8.0" oninput="updateVal('a_career_ambition')">
+                    <div class="slider-anchors"><span>Life-First</span><span>High Ambition</span></div>
+                </div>
+
+                <div class="slider-group">
+                    <div class="slider-label"><label for="a_chronotype">Chronotype</label><strong class="slider-val-badge" id="val_a_chronotype">5.0</strong></div>
+                    <input type="range" id="a_chronotype" min="1" max="10" step="0.5" value="5.0" oninput="updateVal('a_chronotype')">
+                    <div class="slider-anchors"><span>Early Bird (1)</span><span>Night Owl (10)</span></div>
+                </div>
+
+                <div class="slider-group">
+                    <div class="slider-label"><label for="a_spontaneity">Spontaneity</label><strong class="slider-val-badge" id="val_a_spontaneity">6.5</strong></div>
+                    <input type="range" id="a_spontaneity" min="1" max="10" step="0.5" value="6.5" oninput="updateVal('a_spontaneity')">
+                    <div class="slider-anchors"><span>Planner</span><span>Spontaneous</span></div>
+                </div>
+
+                <div class="slider-group">
+                    <div class="slider-label"><label for="a_emotional_expressiveness">Emotional Expressiveness</label><strong class="slider-val-badge" id="val_a_emotional_expressiveness">7.0</strong></div>
+                    <input type="range" id="a_emotional_expressiveness" min="1" max="10" step="0.5" value="7.0" oninput="updateVal('a_emotional_expressiveness')">
+                    <div class="slider-anchors"><span>Reserved</span><span>Highly Expressive</span></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Partner B Card -->
+        <section class="glass-card profile-card partner-b" aria-labelledby="partnerBHeading">
+            <div class="card-header">
+                <div class="card-header-left">
+                    <div class="avatar-icon partner-b-icon" aria-hidden="true"><i class="fa-solid fa-heart"></i></div>
+                    <div>
+                        <h2 id="partnerBHeading">Partner B (Match)</h2>
+                    </div>
+                </div>
+                <span class="card-role-tag">Profile B</span>
+            </div>
+
+            <div class="form-group">
+                <label for="b_age"><i class="fa-solid fa-cake-candles" aria-hidden="true"></i> Age (18–55)</label>
+                <input type="number" id="b_age" min="18" max="55" step="1" value="27" required>
+                <span class="input-error-text" id="err_b_age">Enter a whole age between 18 and 55.</span>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="b_education"><i class="fa-solid fa-graduation-cap" aria-hidden="true"></i> Education Level</label>
+                    <select id="b_education">
+                        <option value="1">High School (1)</option>
+                        <option value="2">Bachelor (2)</option>
+                        <option value="3" selected>Master (3)</option>
+                        <option value="4">Doctorate (4)</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="b_location"><i class="fa-solid fa-location-dot" aria-hidden="true"></i> Location</label>
+                    <select id="b_location">
+                        <option value="Urban" selected>Urban</option>
+                        <option value="Suburban">Suburban</option>
+                        <option value="Rural">Rural</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="b_career_field"><i class="fa-solid fa-briefcase" aria-hidden="true"></i> Career Field</label>
+                    <select id="b_career_field">
+                        <option value="Tech">Tech</option>
+                        <option value="Healthcare" selected>Healthcare</option>
+                        <option value="Finance">Finance</option>
+                        <option value="Education">Education</option>
+                        <option value="Creative Arts">Creative Arts</option>
+                        <option value="Engineering">Engineering</option>
+                        <option value="Marketing">Marketing</option>
+                        <option value="Law">Law</option>
+                        <option value="Science">Science</option>
+                        <option value="Entrepreneurship">Entrepreneurship</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="b_love_language"><i class="fa-solid fa-heart" aria-hidden="true"></i> Love Language</label>
+                    <select id="b_love_language">
+                        <option value="Quality Time" selected>Quality Time</option>
+                        <option value="Words of Affirmation">Words of Affirmation</option>
+                        <option value="Physical Touch">Physical Touch</option>
+                        <option value="Acts of Service">Acts of Service</option>
+                        <option value="Receiving Gifts">Receiving Gifts</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="traits-section">
+                <h4><i class="fa-solid fa-brain" aria-hidden="true"></i> Personality &amp; Behavioral Traits (1–10)</h4>
+
+                <div class="slider-group">
+                    <div class="slider-label"><label for="b_openness">Openness to Experience</label><strong class="slider-val-badge" id="val_b_openness">7.0</strong></div>
+                    <input type="range" id="b_openness" min="1" max="10" step="0.5" value="7.0" oninput="updateVal('b_openness')">
+                    <div class="slider-anchors"><span>Conventional</span><span>Curious &amp; Inventive</span></div>
+                </div>
+
+                <div class="slider-group">
+                    <div class="slider-label"><label for="b_extraversion">Extraversion</label><strong class="slider-val-badge" id="val_b_extraversion">6.5</strong></div>
+                    <input type="range" id="b_extraversion" min="1" max="10" step="0.5" value="6.5" oninput="updateVal('b_extraversion')">
+                    <div class="slider-anchors"><span>Introverted</span><span>Outgoing &amp; Social</span></div>
+                </div>
+
+                <div class="slider-group">
+                    <div class="slider-label"><label for="b_agreeableness">Agreeableness</label><strong class="slider-val-badge" id="val_b_agreeableness">8.5</strong></div>
+                    <input type="range" id="b_agreeableness" min="1" max="10" step="0.5" value="8.5" oninput="updateVal('b_agreeableness')">
+                    <div class="slider-anchors"><span>Direct</span><span>Warm &amp; Empathetic</span></div>
+                </div>
+
+                <div class="slider-group">
+                    <div class="slider-label"><label for="b_conscientiousness">Conscientiousness</label><strong class="slider-val-badge" id="val_b_conscientiousness">7.5</strong></div>
+                    <input type="range" id="b_conscientiousness" min="1" max="10" step="0.5" value="7.5" oninput="updateVal('b_conscientiousness')">
+                    <div class="slider-anchors"><span>Flexible</span><span>Organized &amp; Driven</span></div>
+                </div>
+
+                <div class="slider-group">
+                    <div class="slider-label"><label for="b_career_ambition">Career Ambition</label><strong class="slider-val-badge" id="val_b_career_ambition">7.5</strong></div>
+                    <input type="range" id="b_career_ambition" min="1" max="10" step="0.5" value="7.5" oninput="updateVal('b_career_ambition')">
+                    <div class="slider-anchors"><span>Life-First</span><span>High Ambition</span></div>
+                </div>
+
+                <div class="slider-group">
+                    <div class="slider-label"><label for="b_chronotype">Chronotype</label><strong class="slider-val-badge" id="val_b_chronotype">5.5</strong></div>
+                    <input type="range" id="b_chronotype" min="1" max="10" step="0.5" value="5.5" oninput="updateVal('b_chronotype')">
+                    <div class="slider-anchors"><span>Early Bird (1)</span><span>Night Owl (10)</span></div>
+                </div>
+
+                <div class="slider-group">
+                    <div class="slider-label"><label for="b_spontaneity">Spontaneity</label><strong class="slider-val-badge" id="val_b_spontaneity">6.0</strong></div>
+                    <input type="range" id="b_spontaneity" min="1" max="10" step="0.5" value="6.0" oninput="updateVal('b_spontaneity')">
+                    <div class="slider-anchors"><span>Planner</span><span>Spontaneous</span></div>
+                </div>
+
+                <div class="slider-group">
+                    <div class="slider-label"><label for="b_emotional_expressiveness">Emotional Expressiveness</label><strong class="slider-val-badge" id="val_b_emotional_expressiveness">7.5</strong></div>
+                    <input type="range" id="b_emotional_expressiveness" min="1" max="10" step="0.5" value="7.5" oninput="updateVal('b_emotional_expressiveness')">
+                    <div class="slider-anchors"><span>Reserved</span><span>Highly Expressive</span></div>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <!-- Submit CTA -->
+    <div class="cta-container">
+        <button type="submit" class="btn-primary btn-lg" id="btnPredict">
+            <i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i>
+            Calculate Compatibility &amp; Predict Match
+        </button>
+        <p id="predictionError" class="error-message" role="alert" hidden></p>
+    </div>
+</form>
+
+<!-- Results Display Section -->
+<section id="resultsSection" class="results-section glass-card" style="display: none;" aria-live="polite">
+    <div class="results-header">
+        <div class="results-header-left">
+            <h2><i class="fa-solid fa-chart-pie" aria-hidden="true"></i> Matchmaking Analysis Results</h2>
+        </div>
+        <div class="results-header-meta">
+            <span class="pill pill-info" id="predictionSourcePill"><i class="fa-solid fa-microchip" aria-hidden="true"></i> Saved ML Model</span>
+            <span id="compatibilityBadge" class="status-badge">Calculating...</span>
+        </div>
+    </div>
+
+    <div class="results-grid">
+        <!-- Gauge Meter -->
+        <div class="meter-card">
+            <div class="circle-gauge">
+                <svg viewBox="0 0 100 100" aria-hidden="true">
+                    <circle class="gauge-bg" cx="50" cy="50" r="42"></circle>
+                    <circle class="gauge-fill" id="gaugeProgress" cx="50" cy="50" r="42" stroke-dasharray="264" stroke-dashoffset="264"></circle>
+                </svg>
+                <div class="gauge-text">
+                    <span id="scorePercent">0%</span>
+                    <label>Compatibility</label>
+                </div>
+            </div>
+        </div>
+
+        <!-- Key Metrics Grid -->
+        <div class="metrics-column">
+            <div class="metric-box">
+                <div class="metric-icon"><i class="fa-solid fa-hand-holding-heart" aria-hidden="true"></i></div>
+                <div class="metric-info">
+                    <h3>Predicted Outcome</h3>
+                    <p id="predictedOutcome" class="metric-value">--</p>
+                </div>
+            </div>
+
+            <div class="metric-box">
+                <div class="metric-icon amber"><i class="fa-solid fa-hourglass-half" aria-hidden="true"></i></div>
+                <div class="metric-info">
+                    <h3>Estimation heuristique de long&eacute;vit&eacute;</h3>
+                    <p id="predictedLongevity" class="metric-value">-- months</p>
+                </div>
+            </div>
+
+            <div class="metric-box">
+                <div class="metric-icon plum"><i class="fa-solid fa-dna" aria-hidden="true"></i></div>
+                <div class="metric-info">
+                    <h3>Big 5 Harmony Score</h3>
+                    <p id="harmonyIndex" class="metric-value">--</p>
+                </div>
+            </div>
+
+            <div class="metric-box">
+                <div class="metric-icon cyan"><i class="fa-solid fa-ruler-combined" aria-hidden="true"></i></div>
+                <div class="metric-info">
+                    <h3>Personality Distance</h3>
+                    <p id="personalityDistance" class="metric-value">--</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Archetype Synergy + Live Pair Radar -->
+    <div class="results-visual-row">
+        <div class="synergy-card" id="archetypeSynergyCard">
+            <h3><i class="fa-solid fa-fingerprint" aria-hidden="true" style="color: #c084fc;"></i> Archetype Pairing Dynamics</h3>
+            <div class="synergy-duo">
+                <div class="synergy-partner">
+                    <div class="synergy-partner-tag">Partner A Archetype</div>
+                    <div class="synergy-partner-name" id="archetypeAName">--</div>
+                    <div class="synergy-partner-desc" id="archetypeADesc">Calculated from 8-trait centroid distance.</div>
+                </div>
+                <div class="synergy-connector" aria-hidden="true">
+                    <i class="fa-solid fa-link"></i>
+                </div>
+                <div class="synergy-partner">
+                    <div class="synergy-partner-tag">Partner B Archetype</div>
+                    <div class="synergy-partner-name" id="archetypeBName">--</div>
+                    <div class="synergy-partner-desc" id="archetypeBDesc">Calculated from 8-trait centroid distance.</div>
+                </div>
+            </div>
+            <div class="synergy-affinity-bar">
+                <span>Historical Cross-Archetype Affinity: <strong id="archetypeAffinityPct">--</strong></span>
+                <span class="pill pill-info" id="archetypeAffinityLevel">--</span>
+            </div>
+        </div>
+
+        <div class="pair-radar-card">
+            <h3><i class="fa-solid fa-diagram-project" aria-hidden="true" style="color: #38bdf8;"></i> Partner A vs. Partner B Trait Overlay</h3>
+            <div class="pair-radar-box">
+                <canvas id="pairComparisonChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <!-- Dimension Breakdown Cards -->
+    <div class="breakdown-grid">
+        <div class="breakdown-card">
+            <h4><i class="fa-solid fa-brain" aria-hidden="true"></i> Big 5 Trait Discrepancy</h4>
+            <div class="breakdown-progress">
+                <div class="bar-fill" id="big5Bar" style="width: 0%;"></div>
+            </div>
+            <p id="big5Desc">Evaluating Big 5 personality overlap...</p>
+        </div>
+
+        <div class="breakdown-card">
+            <h4><i class="fa-solid fa-compass" aria-hidden="true"></i> Lifestyle &amp; Chronotype Sync</h4>
+            <div class="breakdown-progress">
+                <div class="bar-fill" id="lifestyleBar" style="width: 0%;"></div>
+            </div>
+            <p id="lifestyleDesc">Evaluating daily rhythm and spontaneity compatibility...</p>
+        </div>
+
+        <div class="breakdown-card">
+            <h4><i class="fa-solid fa-comments" aria-hidden="true"></i> Communication &amp; Love Language</h4>
+            <div class="breakdown-progress">
+                <div class="bar-fill" id="commBar" style="width: 0%;"></div>
+            </div>
+            <p id="commDesc">Matching love languages and emotional expressiveness...</p>
+        </div>
+    </div>
+
+    <!-- Live SHAP Explainability (XAI) -->
+    <div class="xai-box">
+        <div class="xai-header">
+            <div class="xai-title">
+                <h3><i class="fa-solid fa-magnifying-glass-chart" aria-hidden="true"></i> Explicabilit&eacute; XAI en Direct (SHAP TreeExplainer)</h3>
+                <p class="xai-subtitle">Facteurs cl&eacute;s de d&eacute;cision calcul&eacute;s par attribution de Shapley :</p>
+            </div>
+            <span class="xai-badge" id="xaiStatus"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i> Explications SHAP selon disponibilit&eacute;</span>
+        </div>
+
+        <div class="xai-columns">
+            <div class="xai-col strengths-col">
+                <h4><i class="fa-solid fa-circle-check" aria-hidden="true"></i> Points Forts (Moteurs du Match)</h4>
+                <ul id="xaiStrengthsList" class="xai-list">
+                    <li>Calcul de l'attribution SHAP...</li>
+                </ul>
+            </div>
+
+            <div class="xai-col frictions-col">
+                <h4><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> Points de Friction (Axes de vigilance)</h4>
+                <ul id="xaiFrictionsList" class="xai-list">
+                    <li>Calcul de l'attribution SHAP...</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <!-- AI Advice Box -->
+    <div class="advice-card">
+        <h3><i class="fa-solid fa-lightbulb" aria-hidden="true"></i> Matchmaker AI Insights &amp; Recommendations</h3>
+        <ul id="adviceList">
+            <li>Calculating recommendations...</li>
+        </ul>
+    </div>
+</section>
+
 <!-- Psychological Archetypes Section -->
 <section id="archetypesSection" class="archetypes-section">
     <div class="section-heading">
-        <span class="section-tag">CUPID AI · PERSONALITY INSIGHTS</span>
+        <span class="section-tag">CUPID AI &middot; PERSONALITY INSIGHTS</span>
         <h2>Explore the <span>4 Psychological Archetypes</span></h2>
         <p>
-            Discover how our four personality archetypes differ across
-            eight psychological dimensions.
+            Discover how our four unsupervised K-Means personality clusters differ across eight psychological dimensions.
         </p>
     </div>
 
     <div class="archetypes-chart-card glass-card">
         <div class="archetypes-chart-header">
             <div>
-                <h3>Personality Comparison</h3>
-                <p>Average normalized scores · Scale 0–10</p>
+                <h3>Personality Cluster Centroid Comparison</h3>
+                <p>Empirical centroid scores &middot; Normalized scale 0–10</p>
             </div>
+            <a href="/archetypes" class="btn-secondary">
+                <i class="fa-solid fa-fingerprint" aria-hidden="true"></i> Open Archetype Explorer &amp; Quiz
+            </a>
         </div>
 
         <div class="radar-chart-container">
@@ -322,168 +514,43 @@
 
         <div class="archetypes-description-grid">
             <div class="archetype-description stabilizers">
-                <span class="archetype-dot"></span>
+                <span class="archetype-dot" aria-hidden="true"></span>
                 <div>
                     <h4>The Grounded Stabilizers</h4>
-                    <p>Reliable, structured and empathetic personalities.</p>
+                    <p>Reliable, structured, and empathetic personalities anchored by high agreeableness.</p>
                 </div>
             </div>
 
             <div class="archetype-description visionaries">
-                <span class="archetype-dot"></span>
+                <span class="archetype-dot" aria-hidden="true"></span>
                 <div>
                     <h4>The Dynamic Visionaries</h4>
-                    <p>Ambitious, curious and forward-thinking personalities.</p>
+                    <p>Ambitious, outgoing, and goal-oriented personalities with balanced expressiveness.</p>
                 </div>
             </div>
 
             <div class="archetype-description socializers">
-                <span class="archetype-dot"></span>
+                <span class="archetype-dot" aria-hidden="true"></span>
                 <div>
                     <h4>The Spontaneous Socializers</h4>
-                    <p>Expressive, energetic and socially dynamic personalities.</p>
+                    <p>Present-focused, flexible, and lively personalities with adaptive daily rhythms.</p>
                 </div>
             </div>
 
             <div class="archetype-description thinkers">
-                <span class="archetype-dot"></span>
+                <span class="archetype-dot" aria-hidden="true"></span>
                 <div>
                     <h4>The Independent Thinkers</h4>
-                    <p>Calm, analytical and reflective personalities.</p>
+                    <p>Reflective, analytical, and spontaneous personalities with independent pacing.</p>
                 </div>
             </div>
         </div>
     </div>
 </section>
+{% endblock %}
 
-<!-- Chart.js library -->
+{% block scripts %}
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-
-<!-- Archetypes radar chart -->
 <script src="/static/js/archetypes-radar.js"></script>
-
-            <!-- Results Display Section -->
-            <section id="resultsSection" class="results-section glass-card" style="display: none;">
-                <div class="results-header">
-                    <h2><i class="fa-solid fa-chart-pie"></i> Matchmaking Analysis Results</h2>
-                    <span id="compatibilityBadge" class="status-badge">Calculating...</span>
-                </div>
-
-                <div class="results-grid">
-                    <!-- Gauge Meter Card -->
-                    <div class="meter-card">
-                        <div class="circle-gauge">
-                            <svg viewBox="0 0 100 100">
-                                <circle class="gauge-bg" cx="50" cy="50" r="42"></circle>
-                                <circle class="gauge-fill" id="gaugeProgress" cx="50" cy="50" r="42" stroke-dasharray="264" stroke-dashoffset="264"></circle>
-                            </svg>
-                            <div class="gauge-text">
-                                <span id="scorePercent">0%</span>
-                                <label>Compatibility</label>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Key Metrics Column -->
-                    <div class="metrics-column">
-                        <div class="metric-box">
-                            <div class="metric-icon"><i class="fa-solid fa-hand-holding-heart"></i></div>
-                            <div class="metric-info">
-                                <h3>Predicted Outcome</h3>
-                                <p id="predictedOutcome" class="metric-value">--</p>
-                            </div>
-                        </div>
-
-                        <div class="metric-box">
-                            <div class="metric-icon"><i class="fa-solid fa-hourglass-half"></i></div>
-                            <div class="metric-info">
-                                <h3>Estimation heuristique de longévité</h3>
-                                <p id="predictedLongevity" class="metric-value">-- months</p>
-                            </div>
-                        </div>
-
-                        <div class="metric-box">
-                            <div class="metric-icon"><i class="fa-solid fa-dna"></i></div>
-                            <div class="metric-info">
-                                <h3>Personality Harmony</h3>
-                                <p id="harmonyIndex" class="metric-value">--</p>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Feature Breakdown Cards -->
-                <div class="breakdown-grid">
-                    <div class="breakdown-card">
-                        <h4><i class="fa-solid fa-brain"></i> Big 5 Trait Discrepancy</h4>
-                        <div class="breakdown-progress">
-                            <div class="bar-fill" id="big5Bar" style="width: 0%;"></div>
-                        </div>
-                        <p id="big5Desc">Evaluating Big 5 personality overlap...</p>
-                    </div>
-
-                    <div class="breakdown-card">
-                        <h4><i class="fa-solid fa-compass"></i> Lifestyle & Chronotype Sync</h4>
-                        <div class="breakdown-progress">
-                            <div class="bar-fill" id="lifestyleBar" style="width: 0%;"></div>
-                        </div>
-                        <p id="lifestyleDesc">Evaluating daily rhythm and spontaneity compatibility...</p>
-                    </div>
-
-                    <div class="breakdown-card">
-                        <h4><i class="fa-solid fa-comments"></i> Communication & Love Language</h4>
-                        <div class="breakdown-progress">
-                            <div class="bar-fill" id="commBar" style="width: 0%;"></div>
-                        </div>
-                        <p id="commDesc">Matching love languages and emotional expressiveness...</p>
-                    </div>
-                </div>
-
-                <!-- Live SHAP Explainability (XAI) Attribution Box -->
-                <div class="xai-box glass-card">
-                    <div class="xai-header">
-                        <div class="xai-title">
-                            <h3><i class="fa-solid fa-brain"></i> Explicabilité XAI en Direct (SHAP TreeExplainer)</h3>
-                            <p class="xai-subtitle">Facteurs clés de décision calculés par attribution de Shapley :</p>
-                        </div>
-                        <span class="xai-badge" id="xaiStatus"><i class="fa-solid fa-shield-halved"></i> Explications SHAP selon disponibilité</span>
-                    </div>
-
-                    <div class="xai-columns">
-                        <!-- Points Forts (Promoteurs de compatibilité) -->
-                        <div class="xai-col strengths-col">
-                            <h4><i class="fa-solid fa-circle-check"></i> ✅ Points Forts (Moteurs du Match)</h4>
-                            <ul id="xaiStrengthsList" class="xai-list">
-                                <li>Calcul de l'attribution SHAP...</li>
-                            </ul>
-                        </div>
-
-                        <!-- Points de Friction (Freins potentiels) -->
-                        <div class="xai-col frictions-col">
-                            <h4><i class="fa-solid fa-triangle-exclamation"></i> ⚠️ Points de Friction (Axes de vigilance)</h4>
-                            <ul id="xaiFrictionsList" class="xai-list">
-                                <li>Calcul de l'attribution SHAP...</li>
-                            </ul>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- AI Advice Box -->
-                <div class="advice-card">
-                    <h3><i class="fa-solid fa-lightbulb"></i> Matchmaker AI Insights & Recommendations</h3>
-                    <ul id="adviceList">
-                        <li>Calculating recommendations...</li>
-                    </ul>
-                </div>
-            </section>
-        </main>
-
-        <!-- Footer -->
-        <footer class="main-footer">
-            <p>Cupid AI Matchmaking System &bull; Powered by Machine Learning & Big 5 Psychological Modeling &bull; DM Project 2026</p>
-        </footer>
-    </div>
-
-    <script src="/static/js/app.js"></script>
-</body>
-</html>
+<script src="/static/js/app.js"></script>
+{% endblock %}

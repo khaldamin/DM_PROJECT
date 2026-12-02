@@ -1,131 +1,159 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Cupid AI — Model Performance & Analytics Dashboard</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="/static/css/style.css">
-    <style>
-        .dashboard-container { max-width: 1200px; margin: 0 auto; padding: 2rem 1.5rem; }
-        .nav-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem; }
-        .nav-links { display: flex; gap: 1rem; }
-        .nav-btn { background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.15); color: #fff; padding: 0.6rem 1.2rem; border-radius: 12px; text-decoration: none; font-size: 0.9rem; font-weight: 500; transition: all 0.3s; display: inline-flex; align-items: center; gap: 0.5rem; }
-        .nav-btn:hover, .nav-btn.active { background: rgba(235, 77, 105, 0.25); border-color: rgba(235, 77, 105, 0.5); }
-        .metrics-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 1.2rem; margin-bottom: 2.5rem; }
-        .metric-card { text-align: center; padding: 1.5rem; position: relative; overflow: hidden; }
-        .metric-val { font-size: 2.2rem; font-weight: 800; font-family: 'Outfit', sans-serif; background: linear-gradient(135deg, #ff758c 0%, #ff7eb3 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; margin: 0.5rem 0; }
-        .metric-label { font-size: 0.85rem; text-transform: uppercase; letter-spacing: 1px; color: rgba(255,255,255,0.7); font-weight: 600; }
-        .metric-sub { font-size: 0.75rem; color: rgba(255,255,255,0.45); }
-        .charts-row { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 2.5rem; }
-        @media(max-width: 900px) { .charts-row { grid-template-columns: 1fr; } }
-        .canvas-box { width: 100%; height: 280px; position: relative; }
-        canvas { width: 100% !important; height: 100% !important; }
-        .data-table { width: 100%; border-collapse: collapse; margin-top: 1rem; }
-        .data-table th, .data-table td { padding: 0.8rem 1rem; text-align: left; border-bottom: 1px solid rgba(255, 255, 255, 0.08); font-size: 0.9rem; }
-        .data-table th { color: rgba(255,255,255,0.7); font-weight: 600; background: rgba(255,255,255,0.03); }
-        .badge-best { background: rgba(46, 204, 113, 0.2); border: 1px solid rgba(46, 204, 113, 0.5); color: #2ecc71; padding: 0.2rem 0.5rem; border-radius: 6px; font-size: 0.75rem; font-weight: 600; }
-        .config-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem; margin-top: 1rem; }
-        .config-item { background: rgba(255,255,255,0.04); padding: 1rem; border-radius: 10px; border: 1px solid rgba(255,255,255,0.08); text-align: center; }
-        .config-name { font-size: 0.8rem; color: rgba(255,255,255,0.6); }
-        .config-val { font-size: 1.1rem; font-weight: 700; color: #fff; margin-top: 0.3rem; }
-    </style>
-</head>
-<body>
-    <div class="background-globes">
-        <div class="globe globe-1"></div>
-        <div class="globe globe-2"></div>
-        <div class="globe globe-3"></div>
+{% extends "base.html" %}
+
+{% block title %}Cupid AI — Model Performance &amp; Analytics Dashboard{% endblock %}
+
+{% block content %}
+<section class="page-hero">
+    <div>
+        <span class="eyebrow-badge cyan">
+            <i class="fa-solid fa-chart-line" aria-hidden="true"></i>
+            Model Telemetry &amp; Evaluation
+        </span>
+        <h1 class="page-title">Model Performance <span class="text-gradient">Dashboard</span></h1>
+        <p class="page-subtitle">
+            Live evaluation metrics, multi-paradigm model comparison, and verified hyperparameter configuration for the production compatibility classifier.
+        </p>
+    </div>
+    <div class="hero-actions">
+        <a href="/benchmark" class="btn-secondary">
+            <i class="fa-solid fa-trophy" aria-hidden="true"></i> Full Benchmark View
+        </a>
+        <a href="/" class="btn-primary">
+            <i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> Test Live Matchmaker
+        </a>
+    </div>
+</section>
+
+<!-- KPI Performance Cards -->
+<section class="kpi-grid" aria-label="Model Key Performance Indicators">
+    <article class="kpi-card">
+        <div class="kpi-top">
+            <span class="kpi-label">Hold-out ROC-AUC</span>
+            <span class="kpi-icon" aria-hidden="true"><i class="fa-solid fa-bullseye"></i></span>
+        </div>
+        <div class="kpi-value accent" id="val_roc_auc">&mdash;</div>
+        <div class="kpi-meta"><span class="verified-model-name">Chargement&hellip;</span> &bull; r&eacute;&eacute;valu&eacute;</div>
+        <div class="kpi-meter"><div class="kpi-meter-fill" id="meter_roc_auc" style="width: 0%;"></div></div>
+    </article>
+
+    <article class="kpi-card">
+        <div class="kpi-top">
+            <span class="kpi-label">Accuracy Score</span>
+            <span class="kpi-icon cyan" aria-hidden="true"><i class="fa-solid fa-check-double"></i></span>
+        </div>
+        <div class="kpi-value" id="val_accuracy">&mdash;</div>
+        <div class="kpi-meta"><span class="verified-model-name">Chargement&hellip;</span> &bull; r&eacute;&eacute;valu&eacute;</div>
+        <div class="kpi-meter"><div class="kpi-meter-fill" id="meter_accuracy" style="width: 0%;"></div></div>
+    </article>
+
+    <article class="kpi-card">
+        <div class="kpi-top">
+            <span class="kpi-label">F1-Score</span>
+            <span class="kpi-icon plum" aria-hidden="true"><i class="fa-solid fa-scale-balanced"></i></span>
+        </div>
+        <div class="kpi-value" id="val_f1">&mdash;</div>
+        <div class="kpi-meta"><span class="verified-model-name">Chargement&hellip;</span> &bull; r&eacute;&eacute;valu&eacute;</div>
+        <div class="kpi-meter"><div class="kpi-meter-fill" id="meter_f1" style="width: 0%;"></div></div>
+    </article>
+
+    <article class="kpi-card">
+        <div class="kpi-top">
+            <span class="kpi-label">Precision</span>
+            <span class="kpi-icon success" aria-hidden="true"><i class="fa-solid fa-crosshairs"></i></span>
+        </div>
+        <div class="kpi-value" id="val_precision">&mdash;</div>
+        <div class="kpi-meta"><span class="verified-model-name">Chargement&hellip;</span> &bull; r&eacute;&eacute;valu&eacute;</div>
+        <div class="kpi-meter"><div class="kpi-meter-fill" id="meter_precision" style="width: 0%;"></div></div>
+    </article>
+
+    <article class="kpi-card">
+        <div class="kpi-top">
+            <span class="kpi-label">Recall</span>
+            <span class="kpi-icon amber" aria-hidden="true"><i class="fa-solid fa-radar"></i></span>
+        </div>
+        <div class="kpi-value" id="val_recall">&mdash;</div>
+        <div class="kpi-meta"><span class="verified-model-name">Chargement&hellip;</span> &bull; r&eacute;&eacute;valu&eacute;</div>
+        <div class="kpi-meter"><div class="kpi-meter-fill" id="meter_recall" style="width: 0%;"></div></div>
+    </article>
+</section>
+
+<!-- Visual Analytics Row -->
+<section class="charts-row">
+    <div class="glass-card">
+        <div class="card-title-row">
+            <div>
+                <h2><i class="fa-solid fa-chart-bar" aria-hidden="true"></i> Model Benchmark Comparison</h2>
+                <p class="card-subtitle">Les lignes historiques sont indiqu&eacute;es comme non r&eacute;&eacute;valu&eacute;es ind&eacute;pendamment.</p>
+            </div>
+            <div class="chart-controls" role="tablist" aria-label="Select benchmark metric">
+                <button type="button" class="tab-btn active" data-metric="ROC-AUC" role="tab" aria-selected="true">ROC-AUC</button>
+                <button type="button" class="tab-btn" data-metric="F1-Score" role="tab" aria-selected="false">F1-Score</button>
+                <button type="button" class="tab-btn" data-metric="Accuracy" role="tab" aria-selected="false">Accuracy</button>
+                <button type="button" class="tab-btn" data-metric="Precision" role="tab" aria-selected="false">Precision</button>
+                <button type="button" class="tab-btn" data-metric="Recall" role="tab" aria-selected="false">Recall</button>
+            </div>
+        </div>
+        <div class="canvas-box">
+            <canvas id="modelComparisonChart"></canvas>
+            <div class="canvas-tooltip" id="comparisonTooltip" role="status"></div>
+        </div>
     </div>
 
-    <div class="dashboard-container">
-        <!-- Navigation Header -->
-        <header class="nav-bar">
-            <div class="logo-container">
-                <i class="fa-solid fa-heart-pulse logo-icon"></i>
-                <h1 class="logo-text">Cupid <span>AI</span></h1>
+    <div class="glass-card">
+        <div class="card-title-row">
+            <div>
+                <h2><i class="fa-solid fa-layer-group" aria-hidden="true"></i> Best Model Profile</h2>
+                <p class="card-subtitle">Verified scores for <span class="verified-model-name">Mod&egrave;le principal</span> across all 5 evaluation axes.</p>
             </div>
-            <nav class="nav-links">
-                <a href="/" class="nav-btn"><i class="fa-solid fa-wand-magic-sparkles"></i> Matchmaker</a>
-                <a href="/dashboard" class="nav-btn active"><i class="fa-solid fa-chart-line"></i> Model Dashboard</a>
-                <a href="/archetypes" class="nav-btn"><i class="fa-solid fa-fingerprint"></i> Archetypes</a>
-            </nav>
-        </header>
-
-        <!-- KPI Performance Cards -->
-        <section class="metrics-grid">
-            <div class="glass-card metric-card">
-                <div class="metric-label">Hold-out ROC-AUC</div>
-                <div class="metric-val" id="val_roc_auc">—</div>
-                <div class="metric-sub"><span class="verified-model-name">Chargement…</span>, réévalué</div>
-            </div>
-            <div class="glass-card metric-card">
-                <div class="metric-label">Accuracy Score</div>
-                <div class="metric-val" id="val_accuracy">—</div>
-                <div class="metric-sub"><span class="verified-model-name">Chargement…</span>, réévalué</div>
-            </div>
-            <div class="glass-card metric-card">
-                <div class="metric-label">F1-Score</div>
-                <div class="metric-val" id="val_f1">—</div>
-                <div class="metric-sub"><span class="verified-model-name">Chargement…</span>, réévalué</div>
-            </div>
-            <div class="glass-card metric-card">
-                <div class="metric-label">Precision</div>
-                <div class="metric-val" id="val_precision">—</div>
-                <div class="metric-sub"><span class="verified-model-name">Chargement…</span>, réévalué</div>
-            </div>
-            <div class="glass-card metric-card">
-                <div class="metric-label">Recall</div>
-                <div class="metric-val" id="val_recall">—</div>
-                <div class="metric-sub"><span class="verified-model-name">Chargement…</span>, réévalué</div>
-            </div>
-        </section>
-
-        <!-- Visual Analytics Row -->
-        <section class="charts-row">
-            <div class="glass-card">
-                <h3><i class="fa-solid fa-scale-balanced"></i> Model Benchmark Comparison (ROC-AUC)</h3>
-                <p style="font-size:0.85rem; color:rgba(255,255,255,0.6); margin-bottom:1rem;">Les lignes historiques sont indiquées comme non réévaluées indépendamment.</p>
-                <div class="canvas-box">
-                    <canvas id="modelComparisonChart"></canvas>
-                </div>
-            </div>
-
-        </section>
-
-        <!-- Benchmark Data Table -->
-        <section class="glass-card" style="margin-bottom: 2.5rem;">
-            <h3><i class="fa-solid fa-table-list"></i> Comparaison enregistrée des modèles</h3>
-            <div style="overflow-x: auto;">
-                <table class="data-table">
-                    <thead>
-                        <tr>
-                            <th>Model Paradigm</th>
-                            <th>Accuracy</th>
-                            <th>Precision</th>
-                            <th>Recall</th>
-                            <th>F1-Score</th>
-                            <th>ROC-AUC</th>
-                            <th>Status</th>
-                        </tr>
-                    </thead>
-                    <tbody id="modelComparisonRows">
-                        <tr><td colspan="7" role="status">Chargement des résultats…</td></tr>
-                    </tbody>
-                </table>
-            </div>
-        </section>
-
-        <!-- Hyperparameters & Pipeline Configuration -->
-        <section class="glass-card" style="margin-bottom: 2.5rem;">
-            <h3><i class="fa-solid fa-sliders"></i> Paramètres du <span class="verified-model-name">modèle principal</span></h3>
-            <div class="config-grid" id="bestModelParams"><p>Chargement des paramètres…</p></div>
-        </section>
+        </div>
+        <div class="canvas-box">
+            <canvas id="bestModelProfileChart"></canvas>
+        </div>
     </div>
+</section>
 
-    <script src="/static/js/dashboard.js"></script>
-</body>
-</html>
+<!-- Benchmark Data Table -->
+<section class="glass-card section-block">
+    <div class="card-title-row">
+        <div>
+            <h2><i class="fa-solid fa-table-list" aria-hidden="true"></i> Comparaison enregistr&eacute;e des mod&egrave;les</h2>
+            <p class="card-subtitle">Complete benchmark table sourced directly from the canonical evaluation results.</p>
+        </div>
+    </div>
+    <div class="data-table-wrap">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Model Paradigm</th>
+                    <th>Accuracy</th>
+                    <th>Precision</th>
+                    <th>Recall</th>
+                    <th>F1-Score</th>
+                    <th>ROC-AUC</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody id="modelComparisonRows">
+                <tr><td colspan="7" role="status">Chargement des r&eacute;sultats&hellip;</td></tr>
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<!-- Hyperparameters & Pipeline Configuration -->
+<section class="glass-card">
+    <div class="card-title-row">
+        <div>
+            <h2><i class="fa-solid fa-sliders" aria-hidden="true"></i> Param&egrave;tres du <span class="verified-model-name">mod&egrave;le principal</span></h2>
+            <p class="card-subtitle">Tuned hyperparameters persisted in the production model artifact.</p>
+        </div>
+    </div>
+    <div class="config-grid" id="bestModelParams">
+        <p style="color: var(--text-muted);">Chargement des param&egrave;tres&hellip;</p>
+    </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/js/dashboard.js"></script>
+{% endblock %}
