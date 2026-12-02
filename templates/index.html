@@ -83,7 +83,7 @@
 
                         <div class="form-group">
                             <label><i class="fa-solid fa-cake-candles"></i> Age</label>
-                            <input type="number" id="a_age" min="18" max="80" value="28" required>
+                            <input type="number" id="a_age" min="18" max="55" value="28" required>
                         </div>
 
                         <div class="form-row">
@@ -189,7 +189,7 @@
 
                         <div class="form-group">
                             <label><i class="fa-solid fa-cake-candles"></i> Age</label>
-                            <input type="number" id="b_age" min="18" max="80" value="27" required>
+                            <input type="number" id="b_age" min="18" max="55" value="27" required>
                         </div>
 
                         <div class="form-row">
@@ -293,6 +293,7 @@
                         <i class="fa-solid fa-wand-magic-sparkles"></i> Calculate Compatibility & Predict Match
                     </button>
                 </div>
+                <p id="predictionError" class="error-message" role="alert" hidden></p>
             </form>
 
             
@@ -396,7 +397,7 @@
                         <div class="metric-box">
                             <div class="metric-icon"><i class="fa-solid fa-hourglass-half"></i></div>
                             <div class="metric-info">
-                                <h3>Estimated Longevity</h3>
+                                <h3>Estimation heuristique de longévité</h3>
                                 <p id="predictedLongevity" class="metric-value">-- months</p>
                             </div>
                         </div>
@@ -445,7 +446,7 @@
                             <h3><i class="fa-solid fa-brain"></i> Explicabilité XAI en Direct (SHAP TreeExplainer)</h3>
                             <p class="xai-subtitle">Facteurs clés de décision calculés par attribution de Shapley :</p>
                         </div>
-                        <span class="xai-badge"><i class="fa-solid fa-shield-halved"></i> Modèle Transparent</span>
+                        <span class="xai-badge" id="xaiStatus"><i class="fa-solid fa-shield-halved"></i> Explications SHAP selon disponibilité</span>
                     </div>
 
                     <div class="xai-columns">

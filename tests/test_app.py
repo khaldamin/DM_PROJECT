@@ -16,15 +16,15 @@ def valid_pair_payload():
         "a_education": 4, "b_education": 4,
         "a_location": "Urban", "b_location": "Urban",
         "a_career_field": "Tech", "b_career_field": "Tech",
-        "a_career_ambition": 0.8, "b_career_ambition": 0.75,
-        "a_openness": 0.7, "b_openness": 0.65,
-        "a_extraversion": 0.6, "b_extraversion": 0.55,
-        "a_agreeableness": 0.8, "b_agreeableness": 0.85,
-        "a_conscientiousness": 0.75, "b_conscientiousness": 0.7,
-        "a_chronotype": 0.5, "b_chronotype": 0.5,
-        "a_spontaneity": 0.6, "b_spontaneity": 0.65,
+        "a_career_ambition": 8.0, "b_career_ambition": 7.5,
+        "a_openness": 7.0, "b_openness": 6.5,
+        "a_extraversion": 6.0, "b_extraversion": 5.5,
+        "a_agreeableness": 8.0, "b_agreeableness": 8.5,
+        "a_conscientiousness": 7.5, "b_conscientiousness": 7.0,
+        "a_chronotype": 5.0, "b_chronotype": 5.0,
+        "a_spontaneity": 6.0, "b_spontaneity": 6.5,
         "a_love_language": "Quality Time", "b_love_language": "Quality Time",
-        "a_emotional_expressiveness": 0.7, "b_emotional_expressiveness": 0.7
+        "a_emotional_expressiveness": 7.0, "b_emotional_expressiveness": 7.0
     }
 
 def test_app_index_route(client):
@@ -65,7 +65,7 @@ def test_app_predict_invalid_numeric_field_400(client, valid_pair_payload):
     assert response.status_code == 400
     data = response.get_json()
     assert data["success"] is False
-    assert "must be numeric" in data["error"]
+    assert "must be a JSON number" in data["error"]
 
 def test_app_predict_empty_payload_400(client):
     response = client.post('/api/predict', json={})
@@ -110,11 +110,7 @@ def test_app_predict_contains_archetypes(client, valid_pair_payload):
     assert "affinity_pct" in data["archetype_affinity"]
 
 def test_app_predict_normalizes_1_to_10_traits_seamlessly(client, valid_pair_payload):
-    # Scale all traits to 1-10
-    payload_10 = valid_pair_payload.copy()
-    for k in ["a_career_ambition", "b_career_ambition", "a_openness", "b_openness", "a_extraversion", "b_extraversion"]:
-        payload_10[k] = payload_10[k] * 10.0
-    response = client.post('/api/predict', json=payload_10)
+    response = client.post('/api/predict', json=valid_pair_payload)
     assert response.status_code == 200
     data = response.get_json()
     assert data["success"] is True
