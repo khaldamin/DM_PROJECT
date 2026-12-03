@@ -243,6 +243,23 @@ python app.py
 # Open http://localhost:5000 in your browser!
 ```
 
+The local launch defaults to `127.0.0.1` with Flask debug mode disabled. To
+explicitly enable the development debugger, set `CUPID_ENV=development` and
+`CUPID_DEBUG=1` before starting the app. Network binding is opt-in through
+`CUPID_HOST`; for example, `CUPID_HOST=0.0.0.0` exposes the app on network
+interfaces and should only be used when that exposure is intended. The maximum
+request size is 25 MiB by default (`CUPID_MAX_UPLOAD_MB` can change it). This
+default leaves room for multipart overhead above the repository's roughly
+17.4 MB source CSV files. The limit applies to the complete HTTP request.
+
+PowerShell example for local development with debug enabled:
+
+```powershell
+$env:CUPID_ENV = "development"
+$env:CUPID_DEBUG = "1"
+python app.py
+```
+
 To retrain models from scratch:
 ```bash
 python src/train_and_evaluate.py

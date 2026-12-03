@@ -9,9 +9,8 @@ To register this Blueprint in Flask without modifying core files:
 """
 
 import os
-import json
 import pandas as pd
-from flask import Blueprint, jsonify, render_template
+from flask import Blueprint, current_app, jsonify, render_template
 from src.benchmark_data import load_benchmark_data
 
 enhanced_bp = Blueprint('enhanced', __name__, template_folder='../../templates', static_folder='../../static')
@@ -35,8 +34,12 @@ def get_model_comparison():
     try:
         models, _ = load_benchmark_data()
         return jsonify({"success": True, "models": models})
-    except (OSError, ValueError) as exc:
-        return jsonify({"success": False, "error": str(exc)}), 503
+    except (OSError, ValueError):
+        current_app.logger.exception("Canonical model comparison is unavailable.")
+        return jsonify({
+            "success": False,
+            "error": "Les données de comparaison sont temporairement indisponibles.",
+        }), 503
 
 
 @enhanced_bp.route('/api/archetypes', methods=['GET'])
@@ -78,7 +81,9 @@ def get_archetypes():
 @enhanced_bp.route('/api/clustering-stats', methods=['GET'])
 def get_clustering_stats():
     """Returns intrinsic clustering quality indices."""
-    csv_path = os.path.join("results", "tables", "clustering_comparison.csv")
+    csv_path = os.path.join(
+        current_app.root_path, "results", "tables", "clustering_comparison.csv"
+    )
     if os.path.exists(csv_path):
         try:
             df = pd.read_csv(csv_path)
@@ -86,8 +91,12 @@ def get_clustering_stats():
                 "success": True,
                 "clustering_algorithms": df.to_dict(orient='records')
             })
-        except Exception as e:
-            return jsonify({"success": False, "error": str(e)}), 500
+        except Exception:
+            current_app.logger.exception("Clustering metrics could not be loaded.")
+            return jsonify({
+                "success": False,
+                "error": "Les statistiques de clustering sont temporairement indisponibles.",
+            }), 500
 
     return jsonify({
         "success": True,
