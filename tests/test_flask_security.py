@@ -1,4 +1,5 @@
 import csv
+import html
 import io
 import json
 
@@ -215,7 +216,8 @@ def test_batch_upload_accepts_csv_with_required_model_columns(client, monkeypatc
     )
 
     assert response.status_code == 200
-    assert "Résultats des prédictions" in response.get_data(as_text=True)
+    response_text = html.unescape(response.get_data(as_text=True))
+    assert "Résultats des prédictions" in response_text
 
 
 def test_batch_upload_assigns_converted_numeric_columns_before_preprocessor(
