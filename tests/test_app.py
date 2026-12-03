@@ -48,7 +48,7 @@ def test_app_health_route(client):
 
 def test_app_model_info_route(client):
     response = client.get('/api/model-info')
-    assert response.status_code in [200, 500]
+    assert response.status_code in [200, 503]
 
 def test_app_predict_missing_fields_400(client):
     incomplete_payload = {"a_age": 25, "b_age": 26}

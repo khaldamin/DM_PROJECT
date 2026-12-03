@@ -1,11 +1,13 @@
 import json
 import math
 import os
+import re
 
 import numpy as np
 import pandas as pd
 import shap
 from flask import Flask, jsonify, render_template, request
+from werkzeug.exceptions import HTTPException
 
 from src.data.preprocessing import CupidDataPreprocessor
 from src.benchmark_data import load_benchmark_data, load_benchmark_summary
@@ -23,12 +25,84 @@ from flask import send_file
 from io import BytesIO
 
 app = Flask(__name__, static_folder='static', template_folder='templates')
+DEFAULT_MAX_REQUEST_BYTES = 25 * 1024 * 1024
+
+
+def _environment_flag(value):
+    return str(value).strip().lower() in {"1", "true", "yes", "on"}
+
+
+def flask_run_options(environ=None):
+    """Return safe local defaults; debug is opt-in and development-only."""
+    environ = os.environ if environ is None else environ
+    environment = environ.get("CUPID_ENV", "production").strip().lower()
+    debug = environment in {"dev", "development"} and _environment_flag(
+        environ.get("CUPID_DEBUG", "false")
+    )
+    try:
+        port = int(environ.get("CUPID_PORT", "5000"))
+    except (TypeError, ValueError) as exc:
+        raise ValueError("CUPID_PORT must be an integer") from exc
+    if not 1 <= port <= 65535:
+        raise ValueError("CUPID_PORT must be between 1 and 65535")
+    host = environ.get("CUPID_HOST", "127.0.0.1").strip() or "127.0.0.1"
+    return {
+        "host": host,
+        "port": port,
+        "debug": debug,
+    }
+
+
+def max_request_bytes(environ=None):
+    """Read the request limit in MiB; 25 MiB accommodates the project CSVs."""
+    environ = os.environ if environ is None else environ
+    default_mib = DEFAULT_MAX_REQUEST_BYTES // (1024 * 1024)
+    raw_limit = environ.get("CUPID_MAX_UPLOAD_MB", str(default_mib))
+    try:
+        limit_mib = int(raw_limit)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("CUPID_MAX_UPLOAD_MB must be a positive integer") from exc
+    if limit_mib < 1:
+        raise ValueError("CUPID_MAX_UPLOAD_MB must be a positive integer")
+    return limit_mib * 1024 * 1024
+
+
+app.config["MAX_CONTENT_LENGTH"] = max_request_bytes()
 
 try:
     from src.api.enhanced_routes import enhanced_bp
     app.register_blueprint(enhanced_bp)
 except Exception as _e_bp:
-    print(f"Notice: enhanced routes blueprint could not be loaded: {_e_bp}")
+    app.logger.exception("Enhanced routes blueprint could not be loaded.")
+
+
+def _error_response(status_code, message):
+    if request.path.startswith("/api/") or request.is_json:
+        return jsonify({"success": False, "error": message}), status_code
+    return render_template(
+        "error.html", status_code=status_code, message=message
+    ), status_code
+
+
+@app.errorhandler(HTTPException)
+def handle_http_error(error):
+    messages = {
+        400: "La requête est invalide.",
+        403: "Cette opération est interdite.",
+        404: "La ressource demandée est introuvable.",
+        413: "La requête dépasse la taille maximale autorisée.",
+    }
+    status_code = error.code or 500
+    message = messages.get(status_code, "La requête n’a pas pu être traitée.")
+    return _error_response(status_code, message)
+
+
+@app.errorhandler(Exception)
+def handle_unexpected_error(error):
+    if isinstance(error, HTTPException):
+        return handle_http_error(error)
+    app.logger.exception("Unhandled application error.")
+    return _error_response(500, "Une erreur interne est survenue.")
 
 BEST_MODEL = None
 PREPROCESSOR = None
@@ -63,6 +137,15 @@ TRAIT_NAMES = [
     "openness", "extraversion", "agreeableness", "conscientiousness",
     "chronotype", "spontaneity", "emotional_expressiveness", "career_ambition"
 ]
+
+_DANGEROUS_CSV_PREFIX = re.compile(r"^[\s\x00-\x1f\x7f-\x9f\ufeff]*[=+\-@]")
+
+
+def sanitize_csv_cell(value):
+    """Prefix formula-like text without changing numeric values."""
+    if isinstance(value, str) and _DANGEROUS_CSV_PREFIX.match(value):
+        return "'" + value
+    return value
 
 
 # ---------------------------------------------------------------------------
@@ -706,8 +789,12 @@ def statistics():
 def benchmark():
     try:
         models, summary = load_benchmark_data(app.root_path)
-    except (OSError, ValueError) as exc:
-        return jsonify({"success": False, "error": str(exc)}), 503
+    except (OSError, ValueError):
+        app.logger.exception("Benchmark data could not be loaded.")
+        return render_template(
+            "error.html", status_code=503,
+            message="Les données du benchmark sont temporairement indisponibles."
+        ), 503
     return render_template(
         'benchmark.html',
         models=models,
@@ -721,68 +808,86 @@ def batch_inference():
     error = None
 
     if request.method == 'POST':
+        if 'file' not in request.files:
+            error = "Aucun fichier n’a été envoyé."
+            return render_template(
+                'batch_inference.html', predictions=None, error=error
+            ), 400
+
+        file = request.files['file']
+        if not file.filename:
+            error = "Veuillez sélectionner un fichier CSV."
+            return render_template(
+                'batch_inference.html', predictions=None, error=error
+            ), 400
+        if not file.filename.lower().endswith('.csv'):
+            error = "Le fichier doit porter l’extension .csv."
+            return render_template(
+                'batch_inference.html', predictions=None, error=error
+            ), 400
+
         try:
-            # Vérifier la présence du fichier
-            if 'file' not in request.files:
-                raise ValueError("Aucun fichier n'a été envoyé.")
+            # Loading is bounded by MAX_CONTENT_LENGTH, including multipart overhead.
+            df = pd.read_csv(file.stream, encoding='utf-8-sig', on_bad_lines='error')
+            if df.empty:
+                return render_template(
+                    'batch_inference.html', predictions=None,
+                    error="Le fichier CSV ne contient aucune ligne de données."
+                ), 400
 
-            file = request.files['file']
-
-            if file.filename == '':
-                raise ValueError("Veuillez sélectionner un fichier CSV.")
-
-            if not file.filename.lower().endswith('.csv'):
-                raise ValueError("Le fichier doit être au format CSV.")
-
-            # Charger les données
-            df = pd.read_csv(file)
-
-            # Colonnes attendues par le préprocesseur
             preprocessor = joblib.load(
                 os.path.join(app.root_path, 'results', 'preprocessor.pkl')
             )
-
             model = joblib.load(
                 os.path.join(app.root_path, 'results', 'best_model.pkl')
             )
-
             required_columns = (
-                preprocessor.categorical_cols
-                + preprocessor.numerical_raw_cols
+                preprocessor.categorical_cols + preprocessor.numerical_raw_cols
             )
-
-            missing_columns = [
-                col for col in required_columns if col not in df.columns
-            ]
-
+            missing_columns = [col for col in required_columns if col not in df.columns]
             if missing_columns:
-                raise ValueError(
-                    "Colonnes manquantes : " + ", ".join(missing_columns)
-                )
+                return render_template(
+                    'batch_inference.html', predictions=None,
+                    error="Colonnes requises manquantes : " + ", ".join(missing_columns)
+                ), 400
 
-            if df.empty:
-                raise ValueError("Le fichier CSV est vide.")
+            numeric = df[preprocessor.numerical_raw_cols].apply(
+                pd.to_numeric, errors='coerce'
+            )
+            if numeric.isna().any().any() or not np.isfinite(numeric.to_numpy()).all():
+                return render_template(
+                    'batch_inference.html', predictions=None,
+                    error="Les colonnes numériques doivent contenir des nombres finis."
+                ), 400
+            df[preprocessor.numerical_raw_cols] = numeric
+            if df[preprocessor.categorical_cols].isna().any().any():
+                return render_template(
+                    'batch_inference.html', predictions=None,
+                    error="Les colonnes catégorielles ne doivent pas être vides."
+                ), 400
 
-            # Prétraitement et prédiction
             X = preprocessor.transform(df)
-
             predicted_classes = model.predict(X)
             probabilities = model.predict_proba(X)
 
-            # Construire les résultats
             predictions = df.copy()
             predictions['Predicted_Compatibility'] = predicted_classes
             predictions['Compatibility_Probability'] = probabilities[:, 1]
-
             predictions['Predicted_Label'] = predictions[
                 'Predicted_Compatibility'
-            ].map({
-                0: 'Not Compatible',
-                1: 'Compatible'
-            })
-
-        except Exception as e:
-            error = str(e)
+            ].map({0: 'Not Compatible', 1: 'Compatible'})
+        except (pd.errors.EmptyDataError, pd.errors.ParserError, UnicodeDecodeError):
+            app.logger.info("Rejected an unreadable CSV upload.", exc_info=True)
+            return render_template(
+                'batch_inference.html', predictions=None,
+                error="Le fichier envoyé n’est pas un CSV lisible."
+            ), 400
+        except Exception:
+            app.logger.exception("Batch inference failed.")
+            return render_template(
+                'batch_inference.html', predictions=None,
+                error="Le fichier n’a pas pu être traité par le service de prédiction."
+            ), 500
 
     return render_template(
         'batch_inference.html',
@@ -793,30 +898,31 @@ def batch_inference():
 
 @app.route('/download-predictions', methods=['POST'])
 def download_predictions():
+    predictions_json = request.form.get('predictions_json')
+    if not predictions_json:
+        return _error_response(400, "Aucune prédiction à exporter.")
     try:
-        predictions_json = request.form.get('predictions_json')
+        records = json.loads(predictions_json)
+    except (json.JSONDecodeError, TypeError):
+        return _error_response(400, "Les données d’export sont invalides.")
+    if not isinstance(records, list) or not records or not all(
+        isinstance(record, dict) for record in records
+    ):
+        return _error_response(400, "Les données d’export sont invalides.")
 
-        if not predictions_json:
-            raise ValueError("Aucune prédiction à exporter.")
-
-        df = pd.read_json(
-            BytesIO(predictions_json.encode('utf-8')),
-            orient='records'
-        )
-
+    try:
+        df = pd.DataFrame.from_records(records)
+        df = df.apply(lambda column: column.map(sanitize_csv_cell))
         output = BytesIO()
         df.to_csv(output, index=False, encoding='utf-8-sig')
         output.seek(0)
-
         return send_file(
-            output,
-            mimetype='text/csv',
-            as_attachment=True,
+            output, mimetype='text/csv', as_attachment=True,
             download_name='batch_predictions.csv'
         )
-
-    except Exception as e:
-        return str(e), 400
+    except Exception:
+        app.logger.exception("Could not create the requested CSV export.")
+        return _error_response(500, "L’export CSV n’a pas pu être créé.")
 
 @app.route('/api/health', methods=['GET'])
 def health():
@@ -836,11 +942,12 @@ def model_info():
     try:
         summary = load_benchmark_summary(app.root_path)
         return jsonify(summary)
-    except Exception as exc:
+    except Exception:
+        app.logger.exception("Model summary could not be loaded.")
         return jsonify({
             "best_model": None,
             "metrics": {},
-            "error": f"Could not read summary.json: {exc}",
+            "error": "Les informations du modèle sont temporairement indisponibles.",
         }), 503
 
 
@@ -931,4 +1038,4 @@ def predict():
 
 if __name__ == '__main__':
     load_ml_pipeline()
-    app.run(host='0.0.0.0', port=5000, debug=True)
+    app.run(**flask_run_options())

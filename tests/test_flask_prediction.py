@@ -399,7 +399,7 @@ class TestModelComparisonSources:
         assert "Valeur enregistrée ; non réévaluée indépendamment" in html
         assert "Réévalué depuis le modèle sauvegardé" in html
 
-    def test_comparison_api_returns_explicit_error_without_fallback(self, client, monkeypatch):
+    def test_comparison_api_returns_safe_error_without_fallback(self, client, monkeypatch, caplog):
         import src.api.enhanced_routes as enhanced_routes
 
         def unavailable(*_args, **_kwargs):
@@ -410,6 +410,8 @@ class TestModelComparisonSources:
         assert response.status_code == 503
         body = response.get_json()
         assert body["success"] is False
-        assert "canonical benchmark files missing" in body["error"]
+        assert "canonical benchmark files missing" not in body["error"]
+        assert "temporairement indisponibles" in body["error"]
+        assert "canonical benchmark files missing" in caplog.text
         assert "models" not in body
 
