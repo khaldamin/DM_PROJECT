@@ -1,11 +1,11 @@
 import numpy as np
 import pandas as pd
-from sklearn.model_selection import StratifiedKFold
 from src.data.preprocessing import CupidDataPreprocessor
 from .metrics import evaluate_classification_model
+from .splitters import make_stratified_kfold
 
 def run_cross_validation(model_class, model_params, X, y=None, n_splits=5, random_state=42,
-                         raw_data=False, target_col='compatible'):
+                         raw_data=False, target_col='compatible', cv=None):
     """
     Runs Stratified K-Fold Cross Validation for a given model class.
 
@@ -20,7 +20,9 @@ def run_cross_validation(model_class, model_params, X, y=None, n_splits=5, rando
             raise ValueError(f"Target column '{target_col}' is missing from X.")
         y = X[target_col].to_numpy()
 
-    skf = StratifiedKFold(n_splits=n_splits, shuffle=True, random_state=random_state)
+    splitter = cv if cv is not None else make_stratified_kfold(
+        n_splits=n_splits, random_state=random_state
+    )
     
     cv_metrics = {
         'Accuracy': [],
@@ -30,7 +32,7 @@ def run_cross_validation(model_class, model_params, X, y=None, n_splits=5, rando
         'ROC-AUC': []
     }
 
-    for fold, (train_idx, val_idx) in enumerate(skf.split(X, y)):
+    for fold, (train_idx, val_idx) in enumerate(splitter.split(X, y)):
         if raw_data:
             train_df = X.iloc[train_idx]
             validation_df = X.iloc[val_idx]

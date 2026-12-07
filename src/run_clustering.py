@@ -10,6 +10,7 @@ Implements:
 
 import os
 import sys
+from pathlib import Path
 import numpy as np
 import pandas as pd
 import matplotlib
@@ -21,7 +22,9 @@ from sklearn.decomposition import PCA
 from scipy.cluster.hierarchy import dendrogram, linkage
 
 # Ensure local imports work
-sys.path.insert(0, os.path.abspath('.'))
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 from src.models.clustering import (
     CupidKMeansClusterer,
     CupidHierarchicalClusterer,
@@ -30,21 +33,21 @@ from src.models.clustering import (
     compute_k_distance
 )
 from src.models.archetypes import ARCHETYPE_FULL_LABELS
+from src.evaluation.experiment_tracking import ExperimentRun
 
 def run_clustering_pipeline():
     print("=" * 65)
     print("  CUPID MATCHMAKING: CLUSTERING & UNSUPERVISED LEARNING PIPELINE")
     print("=" * 65)
 
-    figures_dir = os.path.join("results", "figures")
-    tables_dir = os.path.join("results", "tables")
-    os.makedirs(figures_dir, exist_ok=True)
-    os.makedirs(tables_dir, exist_ok=True)
+    run = ExperimentRun(ROOT, "clustering_pipeline")
+    figures_dir = run.path("figures/.path").parent
+    tables_dir = run.path("tables/.path").parent
 
     # -------------------------------------------------------------
     # 1. Data Loading & Feature Selection for Segmentation
     # -------------------------------------------------------------
-    data_path = os.path.join("data", "raw", "cupid_algorithm_dataset.csv")
+    data_path = ROOT / "data" / "raw" / "cupid_algorithm_dataset.csv"
     print(f"\n[1/6] Loading Cupid dataset from {data_path}...")
     df = pd.read_csv(data_path)
     print(f"Dataset loaded: {df.shape[0]:,} records, {df.shape[1]} columns.")
@@ -260,7 +263,25 @@ def run_clustering_pipeline():
     print("=" * 65)
     print(cluster_profiles[['Archetype_Name', 'Profile_Count', 'Percentage']].to_string())
 
-    print("\nClustering pipeline executed successfully! All figures & tables ready.")
+    output_dir = run.publish({
+        "model": ["K-Means", "Hierarchical Ward", "DBSCAN"],
+        "model_params": {
+            "sample_rows": 15000, "traits": profile_features,
+            "kmeans_k_range": k_range, "selected_k": optimal_k,
+            "hierarchical_rows": hierarchical_sample_size,
+            "dbscan_eps": 1.85, "dbscan_min_samples": 25,
+            "random_state": 42,
+        },
+        "preprocessing": "StandardScaler fitted on the 15,000 sampled Partner A profiles",
+        "cv": {"type": "not_applicable", "reason": "unsupervised clustering"},
+        "metrics": comparison_df.to_dict(orient="records"),
+        "train_rows": len(X_scaled),
+        "test_rows": 0,
+        "seed": 42,
+        "cluster_profiles": cluster_profiles.reset_index().to_dict(orient="records"),
+    })
+    print(f"Versioned clustering outputs published to: {output_dir}")
+    print("\nClustering pipeline executed successfully! Candidate figures & tables are ready.")
 
 if __name__ == "__main__":
     run_clustering_pipeline()

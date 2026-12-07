@@ -35,6 +35,7 @@ def test_experiment_scripts_exist():
         "experiments/advanced_shap_analysis.py",
         "experiments/learning_curves.py",
         "experiments/feature_selection_analysis.py",
+        "experiments/knn_experiment.py",
         "experiments/error_analysis.py",
         "experiments/ablation_study.py",
         "experiments/clustering_extended_analysis.py",

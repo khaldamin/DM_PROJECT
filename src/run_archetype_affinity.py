@@ -5,6 +5,7 @@ Links Unsupervised Personality Archetypes to Supervised Matchmaking Outcomes.
 
 import os
 import sys
+from pathlib import Path
 import numpy as np
 import pandas as pd
 import matplotlib
@@ -13,17 +14,21 @@ import matplotlib.pyplot as plt
 import seaborn as sns
 from sklearn.preprocessing import StandardScaler
 
-sys.path.insert(0, os.path.abspath('.'))
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 from src.models.clustering import CupidKMeansClusterer
 from src.models.archetypes import ARCHETYPE_NAMES
+from src.evaluation.experiment_tracking import ExperimentRun
 
 def compute_and_plot_cluster_affinity():
     print("=" * 65)
     print("  COMPUTING ARCHETYPE AFFINITY & COMPATIBILITY MATRIX")
     print("=" * 65)
 
-    data_path = os.path.join("data", "raw", "cupid_algorithm_dataset.csv")
+    data_path = ROOT / "data" / "raw" / "cupid_algorithm_dataset.csv"
     df = pd.read_csv(data_path)
+    run = ExperimentRun(ROOT, "archetype_affinity")
 
     profile_features = [
         'openness', 'extraversion', 'agreeableness', 'conscientiousness',
@@ -68,10 +73,8 @@ def compute_and_plot_cluster_affinity():
     )
 
     # Save Tables
-    tables_dir = os.path.join("results", "tables")
-    figures_dir = os.path.join("results", "figures")
-    os.makedirs(tables_dir, exist_ok=True)
-    os.makedirs(figures_dir, exist_ok=True)
+    tables_dir = run.path("tables/.path").parent
+    figures_dir = run.path("figures/.path").parent
 
     affinity_csv = os.path.join(tables_dir, "archetype_affinity_matrix.csv")
     affinity_matrix.round(2).to_csv(affinity_csv)
@@ -98,6 +101,21 @@ def compute_and_plot_cluster_affinity():
 
     print("\nCompatibility Rate Matrix (%):")
     print(affinity_matrix.round(1))
+
+    output_dir = run.publish({
+        "model": "K-Means archetype affinity analysis",
+        "model_params": {"n_clusters": 4, "random_state": 42, "profile_rows": len(df)},
+        "preprocessing": "StandardScaler fitted on all Partner A profiles and applied to Partner B",
+        "cv": {"type": "not_applicable", "reason": "descriptive unsupervised affinity analysis"},
+        "metrics": {
+            "compatibility_rate_percent": affinity_matrix.to_dict(),
+            "mean_longevity_months": longevity_matrix.to_dict(),
+        },
+        "train_rows": len(df),
+        "test_rows": 0,
+        "seed": 42,
+    })
+    print(f"Versioned archetype-affinity outputs published to: {output_dir}")
 
 if __name__ == "__main__":
     compute_and_plot_cluster_affinity()

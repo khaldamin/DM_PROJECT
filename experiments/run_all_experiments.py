@@ -21,6 +21,7 @@ SCRIPTS = [
     ("Feature Engineering Ablation Study", "experiments/ablation_study.py"),
     ("Learning Curves & Sample Efficiency", "experiments/learning_curves.py"),
     ("Multi-Criteria Feature Selection", "experiments/feature_selection_analysis.py"),
+    ("K-Nearest Neighbors Model Comparison", "experiments/knn_experiment.py"),
     ("Model Robustness & Perturbation Test", "experiments/model_robustness.py"),
     ("Statistical Hypothesis Significance", "experiments/statistical_model_comparison.py"),
     ("Extended Clustering & Radar Profiling", "experiments/clustering_extended_analysis.py"),
@@ -40,7 +41,11 @@ def check_prerequisites():
         print("Warning: The following files are missing:")
         for m in missing:
             print(f"  - {m}")
-        print("Run `python3 src/train_and_evaluate.py` first if artifacts are missing.\n")
+        print(
+            "Restore the approved production artifacts before running artifact-dependent "
+            "experiments. `src/train_and_evaluate.py` now writes versioned candidate "
+            "artifacts under results/experiments and does not publish to Flask paths.\n"
+        )
         return False
     return True
 

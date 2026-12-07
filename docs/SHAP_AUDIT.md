@@ -1,6 +1,6 @@
 # Audit de l'explicabilité SHAP
 
-_Généré par `experiments/shap_audit.py` : toutes les valeurs ci-dessous sont recalculées à partir du modèle sauvegardé et du jeu de test (1000 lignes, `random_state=42`)._
+_Instantané historique produit par `experiments/shap_audit.py` : les valeurs décrivent le recalcul effectué à l'époque à partir du modèle sauvegardé et d'un échantillon de test de 1000 lignes (`random_state=42`). Les exécutions ultérieures du script publient leurs rapports dans `results/experiments/shap_audit/<run-id>/` et ne remplacent pas ce document._
 
 **Bilan : 14/14 vérifications OK.**
 

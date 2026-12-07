@@ -4,6 +4,7 @@ from .decision_tree import CupidDecisionTree
 from .random_forest import CupidRandomForest
 from .xgboost_model import CupidXGBoost
 from .svm_model import CupidSVM
+from .knn_model import CupidKNN
 from .clustering import (
     CupidKMeansClusterer,
     CupidHierarchicalClusterer,
@@ -24,6 +25,7 @@ __all__ = [
     "CupidDecisionTree",
     "CupidRandomForest",
     "CupidSVM",
+    "CupidKNN",
     "CupidXGBoost",
     "CupidKMeansClusterer",
     "CupidHierarchicalClusterer",

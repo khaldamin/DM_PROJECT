@@ -1,10 +1,12 @@
 import json
+import hashlib
 import os
 import shutil
 import uuid
 
 import numpy as np
 import pandas as pd
+from sklearn.model_selection import train_test_split
 
 from src.train_and_evaluate import main
 from src.data.preprocessing import CupidDataPreprocessor
@@ -23,26 +25,54 @@ def _synthetic_data(n_rows=30):
 def test_pipeline_writes_expected_artifacts_and_compatible_models(monkeypatch):
     import src.train_and_evaluate as training
     temp_dir = os.path.abspath(f".training-artifacts-{uuid.uuid4().hex}")
-    results_dir = os.path.join(temp_dir, "results")
     original_read_csv = pd.read_csv
-    os.makedirs(os.path.join(results_dir, "tables"), exist_ok=True)
+    project_results = os.path.abspath("results")
+    historical_hashes = {
+        os.path.relpath(path, project_results): hashlib.sha256(open(path, "rb").read()).hexdigest()
+        for root, _, files in os.walk(project_results)
+        for name in files
+        for path in [os.path.join(root, name)]
+    }
     monkeypatch.setattr(pd, "read_csv", lambda _path: _synthetic_data())
-    monkeypatch.chdir(temp_dir)
     original_tune = training.tune_hyperparameters
+    tuning_splitters = []
+    reporting_splitters = []
+    original_run_cv = training.run_cross_validation
 
     def small_tune(**kwargs):
+        tuning_splitters.append(kwargs["cv"])
         kwargs["param_grid"] = {"classifier__max_depth": [2]}
         kwargs["n_iter"] = 1
         kwargs["n_jobs"] = 1
         return original_tune(**kwargs)
 
+    def record_cv(*args, **kwargs):
+        reporting_splitters.append(kwargs["cv"])
+        return original_run_cv(*args, **kwargs)
+
     monkeypatch.setattr(training, "tune_hyperparameters", small_tune)
+    monkeypatch.setattr(training, "run_cross_validation", record_cv)
     monkeypatch.setattr(training, "CupidRandomForest", lambda **kw: __import__(
             "src.models", fromlist=["CupidDecisionTree"]
         ).CupidDecisionTree(max_depth=2, random_state=42))
 
     try:
-        main()
+        run_dir = main(output_root=temp_dir)
+        results_dir = str(run_dir)
+        assert len(tuning_splitters) == 1
+        assert len(reporting_splitters) == 4
+        assert all(splitter is tuning_splitters[0] for splitter in reporting_splitters)
+        synthetic_train, _ = train_test_split(
+            _synthetic_data(), test_size=0.2, random_state=42,
+            stratify=_synthetic_data()["compatible"],
+        )
+        X_cv = synthetic_train.drop(columns="compatible")
+        y_cv = synthetic_train["compatible"].to_numpy()
+        tuning_folds = list(tuning_splitters[0].split(X_cv, y_cv))
+        reporting_folds = list(reporting_splitters[0].split(synthetic_train, y_cv))
+        for (train_a, valid_a), (train_b, valid_b) in zip(tuning_folds, reporting_folds):
+            np.testing.assert_array_equal(train_a, train_b)
+            np.testing.assert_array_equal(valid_a, valid_b)
 
         comparison = original_read_csv(os.path.join(results_dir, "tables", "model_comparison.csv"))
         assert comparison["Model"].tolist() == [
@@ -66,5 +96,12 @@ def test_pipeline_writes_expected_artifacts_and_compatible_models(monkeypatch):
         transformed = preprocessor.transform(raw_observation)
         assert model.predict(transformed).shape == (1,)
         assert model.predict_proba(transformed).shape == (1, 2)
+
+        assert historical_hashes == {
+            os.path.relpath(path, project_results): hashlib.sha256(open(path, "rb").read()).hexdigest()
+            for root, _, files in os.walk(project_results)
+            for name in files
+            for path in [os.path.join(root, name)]
+        }
     finally:
         shutil.rmtree(temp_dir, ignore_errors=True)
