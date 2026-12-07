@@ -7,6 +7,7 @@ and analyzes demographic friction error segments.
 import os
 import sys
 import json
+from pathlib import Path
 import numpy as np
 import pandas as pd
 import matplotlib
@@ -19,10 +20,13 @@ from sklearn.metrics import (
 )
 from sklearn.calibration import calibration_curve
 
-sys.path.insert(0, os.path.abspath('.'))
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 
 from src.models.base_model import BaseModel
 from src.data.preprocessing import CupidDataPreprocessor
+from src.evaluation.experiment_tracking import ExperimentRun
 
 
 def run_error_analysis():
@@ -30,13 +34,18 @@ def run_error_analysis():
     print(" Cupid AI: Comprehensive Error & Calibration")
     print("==================================================")
 
-    model_path = os.path.join("results", "best_model.pkl")
-    prep_path = os.path.join("results", "preprocessor.pkl")
-    data_path = os.path.join("data", "raw", "cupid_algorithm_dataset.csv")
-    fig_dir = os.path.join("results", "figures")
-    tables_dir = os.path.join("results", "tables")
-    os.makedirs(fig_dir, exist_ok=True)
-    os.makedirs(tables_dir, exist_ok=True)
+    model_path = ROOT / "results" / "best_model.pkl"
+    prep_path = ROOT / "results" / "preprocessor.pkl"
+    data_path = ROOT / "data" / "raw" / "cupid_algorithm_dataset.csv"
+    run = ExperimentRun(ROOT, "error_analysis")
+    fig_dir = run.path("figures/.path").parent
+    tables_dir = run.path("tables/.path").parent
+    summary_path = ROOT / "results" / "summary.json"
+    model_params = None
+    if summary_path.is_file():
+        with summary_path.open(encoding="utf-8") as summary_file:
+            saved_summary = json.load(summary_file)
+        model_params = saved_summary.get("best_params") if isinstance(saved_summary, dict) else None
 
     print("\n[1/4] Ingesting hold-out evaluation data...")
     model_wrapper = BaseModel.load(model_path)
@@ -59,7 +68,7 @@ def run_error_analysis():
     pr_auc = average_precision_score(y_test, y_proba)
     print(f"   -> Precision-Recall AUC (PR-AUC): {pr_auc:.4f}")
 
-    pr_fig_path = os.path.join(fig_dir, "pr_curve.png")
+    pr_fig_path = fig_dir / "pr_curve.png"
     plt.figure(figsize=(8, 6))
     plt.plot(recall, precision, color='#2980b9', linewidth=2, label=f'Tuned XGBoost (PR-AUC = {pr_auc:.4f})')
     plt.axhline(y=np.mean(y_test), color='#7f8c8d', linestyle='--', label=f'No-Skill Baseline ({np.mean(y_test):.2f})')
@@ -79,7 +88,7 @@ def run_error_analysis():
     prob_true, prob_pred = calibration_curve(y_test, y_proba, n_bins=10, strategy='uniform')
     print(f"   -> Brier Score Loss: {brier:.4f}")
 
-    cal_fig_path = os.path.join(fig_dir, "calibration_curve.png")
+    cal_fig_path = fig_dir / "calibration_curve.png"
     plt.figure(figsize=(8, 6))
     plt.plot([0, 1], [0, 1], 'k--', label='Perfect Calibration')
     plt.plot(prob_pred, prob_true, 's-', color='#e67e22', linewidth=2, label=f'XGBoost (Brier = {brier:.4f})')
@@ -94,7 +103,7 @@ def run_error_analysis():
     print(f"   -> Saved: {cal_fig_path}")
 
     # 3. Probability Distribution by True Class
-    dist_fig_path = os.path.join(fig_dir, "prediction_distribution.png")
+    dist_fig_path = fig_dir / "prediction_distribution.png"
     plt.figure(figsize=(9, 5))
     plt.hist(y_proba[y_test == 0], bins=40, alpha=0.6, color='#e74c3c', label='True Incompatible ($y=0$)', density=True)
     plt.hist(y_proba[y_test == 1], bins=40, alpha=0.6, color='#2ecc71', label='True Compatible ($y=1$)', density=True)
@@ -124,10 +133,22 @@ def run_error_analysis():
         "False_Positive_Rate": float(round(cm[0, 1] / (cm[0, 0] + cm[0, 1]), 4)),
         "False_Negative_Rate": float(round(cm[1, 0] / (cm[1, 0] + cm[1, 1]), 4))
     }
-    json_path = os.path.join(tables_dir, "error_analysis_summary.json")
-    with open(json_path, 'w', encoding='utf-8') as f:
-        json.dump(error_summary, f, indent=4)
+    json_path = run.write_json("tables/error_analysis_summary.json", error_summary)
     print(f"   -> Saved: {json_path}")
+
+    output_dir = run.publish({
+        "model": "Saved production model (read-only evaluation)",
+        "model_params": model_params,
+        "preprocessing": "Saved production preprocessor applied to outer test split",
+        "cv": {"type": "not_applicable", "reason": "post-hoc holdout error analysis"},
+        "metrics": error_summary,
+        "train_rows": len(train_df),
+        "test_rows": len(test_df),
+        "seed": 42,
+        "source_model_artifact": str(model_path.relative_to(ROOT)),
+        "source_preprocessor_artifact": str(prep_path.relative_to(ROOT)),
+    })
+    print(f"Versioned error-analysis outputs published to: {output_dir}")
 
     print("\nError and calibration analysis complete!")
 

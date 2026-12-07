@@ -6,6 +6,7 @@ domain-specific interaction feature categories to quantify their marginal utilit
 
 import os
 import sys
+from pathlib import Path
 import numpy as np
 import pandas as pd
 import matplotlib
@@ -16,8 +17,11 @@ from sklearn.preprocessing import StandardScaler, OneHotEncoder
 from sklearn.compose import ColumnTransformer
 from sklearn.metrics import accuracy_score, f1_score, roc_auc_score
 
-sys.path.insert(0, os.path.abspath('.'))
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 
+from src.evaluation.experiment_tracking import ExperimentRun
 from src.models.xgboost_model import CupidXGBoost
 
 
@@ -26,11 +30,10 @@ def run_ablation_study():
     print(" Cupid AI: Feature Engineering Ablation Study")
     print("==================================================")
 
-    data_path = os.path.join("data", "raw", "cupid_algorithm_dataset.csv")
-    fig_dir = os.path.join("results", "figures")
-    tables_dir = os.path.join("results", "tables")
-    os.makedirs(fig_dir, exist_ok=True)
-    os.makedirs(tables_dir, exist_ok=True)
+    data_path = ROOT / "data" / "raw" / "cupid_algorithm_dataset.csv"
+    run = ExperimentRun(ROOT, "ablation_study")
+    fig_dir = run.path("figures/.path").parent
+    tables_dir = run.path("tables/.path").parent
 
     df_raw = pd.read_csv(data_path)
     train_df, test_df = train_test_split(
@@ -155,12 +158,12 @@ def run_ablation_study():
         print(f"   -> {label:42s} | F1: {f1:.4f} | ROC-AUC: {auc:.4f}")
 
     df_ablation = pd.DataFrame(results)
-    csv_path = os.path.join(tables_dir, "ablation_study_results.csv")
+    csv_path = tables_dir / "ablation_study_results.csv"
     df_ablation.to_csv(csv_path, index=False)
     print(f"\nSaved table to {csv_path}")
 
     # Plot Ablation Bar Chart
-    fig_path = os.path.join(fig_dir, "ablation_study.png")
+    fig_path = fig_dir / "ablation_study.png"
     plt.figure(figsize=(10, 6))
     y_pos = np.arange(len(df_ablation))
     plt.barh(y_pos, df_ablation["ROC-AUC"], color='#34495e', alpha=0.85, height=0.55)
@@ -177,6 +180,20 @@ def run_ablation_study():
     plt.close()
     print(f"Saved figure to {fig_path}")
 
+    output_dir = run.publish({
+        "model": "XGBoost across seven feature configurations",
+        "model_params": {
+            "n_estimators": 100, "max_depth": 5, "learning_rate": 0.1,
+            "subsample": 0.8, "colsample_bytree": 0.8, "random_state": 42,
+        },
+        "preprocessing": "Configuration-specific ColumnTransformer fit on outer train only",
+        "cv": {"type": "stratified_holdout", "test_size": 0.2, "random_state": 42},
+        "metrics": df_ablation.to_dict(orient="records"),
+        "train_rows": len(train_df),
+        "test_rows": len(test_df),
+        "seed": 42,
+    })
+    print(f"Versioned ablation outputs published to: {output_dir}")
     print("\nAblation study complete!")
 
 

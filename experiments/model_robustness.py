@@ -7,6 +7,7 @@ and feature masking/missingness scenarios.
 import os
 import sys
 import json
+from pathlib import Path
 import numpy as np
 import pandas as pd
 import matplotlib
@@ -15,11 +16,14 @@ import matplotlib.pyplot as plt
 from sklearn.model_selection import train_test_split
 from sklearn.metrics import accuracy_score, f1_score, roc_auc_score
 
-sys.path.insert(0, os.path.abspath('.'))
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 
 from src.models.base_model import BaseModel
 from src.data.preprocessing import CupidDataPreprocessor
 from src.models.xgboost_model import CupidXGBoost
+from src.evaluation.experiment_tracking import ExperimentRun
 
 
 def run_robustness_analysis():
@@ -27,11 +31,10 @@ def run_robustness_analysis():
     print(" Cupid AI: Model Robustness & Stress-Testing")
     print("==================================================")
 
-    data_path = os.path.join("data", "raw", "cupid_algorithm_dataset.csv")
-    fig_dir = os.path.join("results", "figures")
-    tables_dir = os.path.join("results", "tables")
-    os.makedirs(fig_dir, exist_ok=True)
-    os.makedirs(tables_dir, exist_ok=True)
+    data_path = ROOT / "data" / "raw" / "cupid_algorithm_dataset.csv"
+    run = ExperimentRun(ROOT, "model_robustness")
+    fig_dir = run.path("figures/.path").parent
+    tables_dir = run.path("tables/.path").parent
 
     df_raw = pd.read_csv(data_path)
 
@@ -102,7 +105,7 @@ def run_robustness_analysis():
 
     # Plot Noise Degradation Curve
     print("\n[3/3] Generating robustness visualization & summary...")
-    fig_path = os.path.join(fig_dir, "robustness_noise.png")
+    fig_path = fig_dir / "robustness_noise.png"
     plt.figure(figsize=(8, 5))
     plt.plot(noise_levels, noise_f1s, 'o-', color='#e74c3c', label='F1-Score under Input Noise', linewidth=2)
     plt.plot(noise_levels, noise_aucs, 's-', color='#2980b9', label='ROC-AUC under Input Noise', linewidth=2)
@@ -131,10 +134,25 @@ def run_robustness_analysis():
             "ROC_AUC_Scores": [round(x, 4) for x in noise_aucs]
         }
     }
-    json_path = os.path.join(tables_dir, "robustness_analysis_summary.json")
-    with open(json_path, 'w', encoding='utf-8') as f:
-        json.dump(summary, f, indent=4)
+    json_path = run.write_json("tables/robustness_analysis_summary.json", summary)
     print(f"   -> Saved: {json_path}")
+
+    output_dir = run.publish({
+        "model": "XGBoost robustness analysis",
+        "model_params": {
+            "n_estimators": 100, "max_depth": 5, "learning_rate": 0.1,
+            "subsample": 0.8, "colsample_bytree": 0.8,
+            "random_state": "per-seed for multi-split evaluation; 42 for noise experiment",
+        },
+        "preprocessing": "CupidDataPreprocessor fit on each outer training split",
+        "cv": {"type": "repeated_stratified_holdout", "seeds": seeds,
+               "test_size": 0.2, "noise_levels": noise_levels},
+        "metrics": summary,
+        "train_rows": int(round(len(df_raw) * 0.8)),
+        "test_rows": int(round(len(df_raw) * 0.2)),
+        "seed": 42,
+    })
+    print(f"Versioned robustness outputs published to: {output_dir}")
 
     print("\nRobustness analysis complete!")
 

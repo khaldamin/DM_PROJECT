@@ -200,6 +200,9 @@ Run clustering:
 python src/run_clustering.py
 ```
 
+This command publishes a new versioned run under `results/experiments/clustering_pipeline/`;
+it does not replace the historical figures or tables referenced below.
+
 ---
 
 ## 🧩 Cross-Archetype Compatibility Affinity
@@ -213,7 +216,7 @@ Cupid bridges unsupervised clustering and supervised matchmaking by evaluating t
 | **2. Spontaneous Socializers** | 42.67% | 42.80% | **49.13%** | 39.35% |
 | **3. Independent Thinkers** | 37.43% | 39.19% | 38.49% | **51.29%** 🏆 |
 
-These recorded rates are stored in `results/tables/archetype_affinity_matrix.csv` and come from a separate full-dataset clustering script. They describe the synthetic labels in this dataset and are not independently recomputed here or generalized to real populations. Heatmaps are available in `results/figures/clustering_archetype_affinity_heatmap.png`.
+These recorded rates are stored in `results/tables/archetype_affinity_matrix.csv` and come from a separate full-dataset clustering script. They describe the synthetic labels in this dataset and are not independently recomputed here or generalized to real populations. The historical heatmap is available in `results/figures/clustering_archetype_affinity_heatmap.png`. Running `python src/run_archetype_affinity.py` publishes a new versioned candidate under `results/experiments/archetype_affinity/` instead of replacing these historical artifacts.
 
 ---
 
@@ -265,11 +268,19 @@ To retrain models from scratch:
 python src/train_and_evaluate.py
 ```
 
+This writes a versioned candidate run under `results/experiments/model_training/`.
+Training never promotes a candidate automatically and never writes to
+`results/best_model.pkl` or `results/preprocessor.pkl`; Flask continues to load
+the existing production artifacts until a separately reviewed, explicit promotion
+process is performed. See
+[`docs/ML_EXPERIMENTS.md`](docs/ML_EXPERIMENTS.md) for experiment provenance,
+validation setup, and the commands for the additional analyses.
+
 ---
 
 ## 🧪 Running Tests
 
-The repository contains **76 test functions** across unit and integration modules. Their current pass status was not checked during this documentation update. The tests cover:
+The repository contains **140 collected test cases** across unit and integration modules. The latest full local run completed with all 140 passing. The tests cover:
 - Prevention of data leakage during scaling and encoding
 - Stratified cross-validation fold preprocessor isolation
 - Flask API contract, error handling, and health endpoints

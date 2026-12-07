@@ -1,9 +1,14 @@
+from numbers import Integral
 from sklearn.model_selection import RandomizedSearchCV, GridSearchCV
+from sklearn.model_selection import StratifiedKFold
 
 def tune_hyperparameters(estimator, param_grid, X_train, y_train, method='random', n_iter=15, cv=3, scoring='f1', n_jobs=-1, random_state=42, return_search=False):
     """
     Executes GridSearchCV or RandomizedSearchCV hyperparameter tuning.
     """
+    if isinstance(cv, Integral):
+        cv = StratifiedKFold(n_splits=cv, shuffle=True, random_state=random_state)
+
     if method == 'grid':
         search = GridSearchCV(
             estimator=estimator,

@@ -1,10 +1,10 @@
 """
 Audit automatique de l'explicabilité SHAP (Cupid Matchmaking).
 
-Chaque vérification est RECALCULÉE à partir de results/best_model.pkl,
-results/preprocessor.pkl et data/raw/cupid_algorithm_dataset.csv : rien n'est
-écrit à la main. Le rapport (docs/SHAP_AUDIT.md) et le tableau des 3 principaux
-facteurs (results/tables/shap_top3_factors.csv) sont générés par ce script.
+Chaque vérification est recalculée à partir de results/best_model.pkl,
+results/preprocessor.pkl et data/raw/cupid_algorithm_dataset.csv. Les nouveaux
+rapports et tableaux sont publiés dans un répertoire d'expérience versionné ;
+les documents et tableaux historiques ne sont pas remplacés.
 
 Usage (depuis la racine du projet) :
     python experiments/shap_audit.py
@@ -15,9 +15,12 @@ import re
 import sys
 import json
 import warnings
+from pathlib import Path
 
 warnings.filterwarnings("ignore")
-sys.path.insert(0, os.path.abspath("."))
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 
 import numpy as np
 import pandas as pd
@@ -26,19 +29,18 @@ from sklearn.model_selection import train_test_split
 
 from src.models.base_model import BaseModel
 from src.data.preprocessing import CupidDataPreprocessor
+from src.evaluation.experiment_tracking import ExperimentRun
 
-MODEL_PATH = "results/best_model.pkl"
-PREP_PATH = "results/preprocessor.pkl"
-DATA_PATH = "data/raw/cupid_algorithm_dataset.csv"
-SAVED_JSON = "results/tables/enhanced_shap_global_importance.json"
+MODEL_PATH = ROOT / "results" / "best_model.pkl"
+PREP_PATH = ROOT / "results" / "preprocessor.pkl"
+DATA_PATH = ROOT / "data" / "raw" / "cupid_algorithm_dataset.csv"
+SAVED_JSON = ROOT / "results" / "tables" / "enhanced_shap_global_importance.json"
 FIGURES = {
-    "Summary plot (beeswarm, baseline)": "results/figures/shap_summary.png",
-    "Summary plot (beeswarm top 20)": "results/figures/enhanced_shap_beeswarm_top20.png",
-    "Bar plot (moyenne des valeurs absolues)": "results/figures/enhanced_shap_bar.png",
-    "Waterfall (explication individuelle)": "results/figures/shap_waterfall.png",
+    "Summary plot (beeswarm, baseline)": ROOT / "results" / "figures" / "shap_summary.png",
+    "Summary plot (beeswarm top 20)": ROOT / "results" / "figures" / "enhanced_shap_beeswarm_top20.png",
+    "Bar plot (moyenne des valeurs absolues)": ROOT / "results" / "figures" / "enhanced_shap_bar.png",
+    "Waterfall (explication individuelle)": ROOT / "results" / "figures" / "shap_waterfall.png",
 }
-REPORT_MD = "docs/SHAP_AUDIT.md"
-TOP3_CSV = "results/tables/shap_top3_factors.csv"
 
 results = []  # (critère, statut, détail)
 
@@ -56,6 +58,8 @@ def direction(corr):
 
 
 def main():
+    results.clear()
+    run = ExperimentRun(ROOT, "shap_audit")
     # ---- 1. Présence de SHAP -------------------------------------------------
     sources = {
         "src/evaluation/shap_explainer.py": None,
@@ -63,7 +67,8 @@ def main():
         "app.py": None,
     }
     for p in sources:
-        sources[p] = os.path.exists(p) and "import shap" in open(p, encoding="utf-8").read()
+        source_path = ROOT / p
+        sources[p] = source_path.exists() and "import shap" in source_path.read_text(encoding="utf-8")
     check("1. Présence de SHAP", all(sources.values()),
           f"shap {shap.__version__} ; import trouvé dans : "
           + ", ".join(p for p, v in sources.items() if v))
@@ -128,8 +133,8 @@ def main():
             "%_lignes_positives": round(float(100 * len(pos) / len(vals)), 1),
         })
     top3 = pd.DataFrame(rows)
-    os.makedirs(os.path.dirname(TOP3_CSV), exist_ok=True)
-    top3.to_csv(TOP3_CSV, index=False, encoding="utf-8")
+    top3_path = run.write_dataframe("tables/shap_top3_factors.csv", top3,
+                                    index=False, encoding="utf-8")
     check("7. Trois principaux facteurs identifiés", True,
           " > ".join(f"{r['feature']} ({r['mean_abs_shap']})" for r in rows))
     both = all(r["contrib_moy_positive"] > 0 and r["contrib_moy_negative"] < 0 for r in rows)
@@ -151,7 +156,7 @@ def main():
           "base + Σ SHAP = sortie du modèle pour 2 paires extrêmes (cf. rapport)")
 
     # ---- Cohérence README <-> calcul ----------------------------------------
-    readme = open("README.md", encoding="utf-8").read()
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
     m = re.search(r"Global Attribution[^\n]*", readme)
     claimed = re.findall(r"`([a-z][a-z0-9_]+)`", m.group(0)) if m else []
     claimed = [c for c in claimed if c in names]
@@ -161,13 +166,13 @@ def main():
           f"README cite {claimed} ; calcul réel (top {len(real_top)}) = {real_top}")
 
     # ---- Robustesse du code : explainer sans background ---------------------
-    src = open("src/evaluation/shap_explainer.py", encoding="utf-8").read()
+    src = (ROOT / "src/evaluation/shap_explainer.py").read_text(encoding="utf-8")
     risky = "self.initialize_explainer(X_trans)" in src
     check("11. explain_local_instance sans explainer préalable", not risky,
           "initialise le background avec l'instance elle-même → toutes les valeurs SHAP = 0 "
           "(reproduit : marge = 0.0)" if risky else "OK")
 
-    app = open("app.py", encoding="utf-8").read()
+    app = (ROOT / "app.py").read_text(encoding="utf-8")
     clamp = "max(4, min(35" in app
     hard = "\"impact\": \"+18%\"" in app
     check("12. Interface Flask (app.py)", not (clamp or hard),
@@ -191,9 +196,23 @@ def main():
         for f, v in drivers:
             lines.append(f"- `{f}` : {v:+.3f} ({'pousse vers compatible' if v > 0 else 'freine la compatibilité'})")
         lines.append("")
-    os.makedirs("docs", exist_ok=True)
-    open(REPORT_MD, "w", encoding="utf-8").write("\n".join(lines))
-    print(f"\nRapport : {REPORT_MD}\nTableau : {TOP3_CSV}")
+    report_path = run.path("docs/SHAP_AUDIT.md")
+    report_path.write_text("\n".join(lines), encoding="utf-8")
+    output_dir = run.publish({
+        "model": type(model).__name__,
+        "model_params": getattr(model, "get_params", lambda: {})(),
+        "preprocessing": "Saved production preprocessor",
+        "cv": {"type": "not_applicable", "reason": "SHAP artifact audit"},
+        "metrics": {"checks": results, "top_three_features": rows,
+                    "max_additivity_error": err},
+        "train_rows": 0,
+        "test_rows": len(X),
+        "seed": 42,
+        "source_model_artifact": str(MODEL_PATH.relative_to(ROOT)),
+        "source_preprocessor_artifact": str(PREP_PATH.relative_to(ROOT)),
+    })
+    print(f"\nRapport : {output_dir / 'docs' / 'SHAP_AUDIT.md'}")
+    print(f"Tableau : {output_dir / 'tables' / 'shap_top3_factors.csv'}")
 
 
 if __name__ == "__main__":

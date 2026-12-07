@@ -1,146 +1,166 @@
-"""
-Learning Curves & Bias-Variance Analysis for Cupid AI.
-Evaluates training and validation F1-Score & ROC-AUC across dataset sample sizes
-to diagnose sample efficiency and model complexity.
-"""
+"""Learning curves with fold-local preprocessing and auditable sample counts."""
 
-import os
+from pathlib import Path
 import sys
+
+import matplotlib
+
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-import matplotlib
-matplotlib.use('Agg')
-import matplotlib.pyplot as plt
+from sklearn.metrics import f1_score
 from sklearn.model_selection import StratifiedKFold, train_test_split
-from sklearn.metrics import f1_score, roc_auc_score
+from sklearn.pipeline import Pipeline
 
-sys.path.insert(0, os.path.abspath('.'))
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 
+from src.data.pipeline import CupidFoldPreprocessor
+from src.evaluation.experiment_tracking import ExperimentRun
+from src.evaluation.splitters import make_stratified_kfold
 from src.models.xgboost_model import CupidXGBoost
-from src.data.preprocessing import CupidDataPreprocessor
+
+
+def _stratified_subset_indices(train_indices, y, fraction, random_state):
+    train_indices = np.asarray(train_indices, dtype=int)
+    if fraction >= 1:
+        return train_indices.copy()
+    requested = max(2 * len(np.unique(y[train_indices])), int(np.floor(fraction * len(train_indices))))
+    requested = min(requested, len(train_indices))
+    if requested == len(train_indices):
+        return train_indices.copy()
+    selected, _ = train_test_split(
+        train_indices,
+        train_size=requested,
+        random_state=random_state,
+        stratify=y[train_indices],
+    )
+    return np.asarray(selected, dtype=int)
+
+
+def compute_cv_learning_curve(X, y, estimator_factory, train_sizes=None, n_splits=3, random_state=42):
+    """Evaluate fresh preprocessing/model fits for each fold and training fraction."""
+    if train_sizes is None:
+        train_sizes = np.linspace(0.1, 1.0, 8)
+    train_sizes = np.asarray(train_sizes, dtype=float)
+    if np.any((train_sizes <= 0) | (train_sizes > 1)):
+        raise ValueError("train_sizes must be fractions in the interval (0, 1]")
+
+    y = np.asarray(y)
+    splitter = make_stratified_kfold(n_splits=n_splits, random_state=random_state)
+    splits = list(splitter.split(X, y))
+    rows = []
+    for fraction in train_sizes:
+        train_f1, validation_f1, used_counts = [], [], []
+        for fold, (train_idx, validation_idx) in enumerate(splits):
+            subset_idx = _stratified_subset_indices(
+                train_idx, y, fraction, random_state + fold
+            )
+            pipeline = Pipeline([
+                ("preprocessor", CupidFoldPreprocessor()),
+                ("classifier", estimator_factory()),
+            ])
+            pipeline.fit(X.iloc[subset_idx], y[subset_idx])
+            train_prediction = pipeline.predict(X.iloc[subset_idx])
+            validation_prediction = pipeline.predict(X.iloc[validation_idx])
+            train_f1.append(f1_score(y[subset_idx], train_prediction, zero_division=0))
+            validation_f1.append(f1_score(y[validation_idx], validation_prediction, zero_division=0))
+            used_counts.append(len(subset_idx))
+        rows.append({
+            "Fraction_of_Fold_Train": float(fraction),
+            "Training_Samples_Mean": float(np.mean(used_counts)),
+            "Training_Samples_Min": int(np.min(used_counts)),
+            "Training_Samples_Max": int(np.max(used_counts)),
+            "Train_F1_Mean": float(np.mean(train_f1)),
+            "Train_F1_Std": float(np.std(train_f1)),
+            "Val_F1_Mean": float(np.mean(validation_f1)),
+            "Val_F1_Std": float(np.std(validation_f1)),
+        })
+    return pd.DataFrame(rows)
 
 
 def compute_learning_curves():
-    print("==================================================")
-    print(" Cupid AI: Learning Curves & Sample Efficiency")
-    print("==================================================")
-
-    data_path = os.path.join("data", "raw", "cupid_algorithm_dataset.csv")
-    fig_dir = os.path.join("results", "figures")
-    tables_dir = os.path.join("results", "tables")
-    os.makedirs(fig_dir, exist_ok=True)
-    os.makedirs(tables_dir, exist_ok=True)
-
-    if not os.path.exists(data_path):
-        print(f"Error: Dataset not found at {data_path}")
-        return
-
-    print("\n[1/3] Loading data and preprocessing...")
+    data_path = ROOT / "data" / "raw" / "cupid_algorithm_dataset.csv"
     df_raw = pd.read_csv(data_path)
-    train_df, test_df = train_test_split(
-        df_raw, test_size=0.2, random_state=42, stratify=df_raw['compatible']
+    train_df, holdout_df = train_test_split(
+        df_raw,
+        test_size=0.2,
+        random_state=42,
+        stratify=df_raw["compatible"],
     )
-
-    preprocessor = CupidDataPreprocessor(test_size=0.2, random_state=42)
-    X_train, y_train = preprocessor.fit_transform(train_df)
-    X_test = preprocessor.transform(test_df)
-    y_test = test_df['compatible'].to_numpy()
-
-    # Fractions of training data to evaluate
+    X_train = train_df.drop(columns="compatible")
+    y_train = train_df["compatible"].to_numpy()
     train_sizes = np.linspace(0.1, 1.0, 8)
     n_splits = 3
-    skf = StratifiedKFold(n_splits=n_splits, shuffle=True, random_state=42)
 
-    train_scores_mean = []
-    train_scores_std = []
-    val_scores_mean = []
-    val_scores_std = []
-    sample_counts = []
-
-    print("\n[2/3] Evaluating model across training size increments...")
-    for frac in train_sizes:
-        n_samples = int(frac * len(X_train))
-        sample_counts.append(n_samples)
-        fold_train_f1 = []
-        fold_val_f1 = []
-
-        for train_idx, val_idx in skf.split(X_train, y_train):
-            # Select subset of training fold
-            sub_train_idx = train_idx[:int(frac * len(train_idx))]
-            X_tr_sub, y_tr_sub = X_train[sub_train_idx], y_train[sub_train_idx]
-            X_va, y_va = X_train[val_idx], y_train[val_idx]
-
-            # Fast evaluation using baseline parameters
-            model = CupidXGBoost(
-                n_estimators=100, max_depth=5, learning_rate=0.1,
-                subsample=0.8, colsample_bytree=0.8, n_jobs=-1, random_state=42
-            )
-            model.fit(X_tr_sub, y_tr_sub)
-
-            y_tr_pred = model.predict(X_tr_sub)
-            y_va_pred = model.predict(X_va)
-
-            fold_train_f1.append(f1_score(y_tr_sub, y_tr_pred))
-            fold_val_f1.append(f1_score(y_va, y_va_pred))
-
-        mean_tr = float(np.mean(fold_train_f1))
-        std_tr = float(np.std(fold_train_f1))
-        mean_va = float(np.mean(fold_val_f1))
-        std_va = float(np.std(fold_val_f1))
-
-        train_scores_mean.append(mean_tr)
-        train_scores_std.append(std_tr)
-        val_scores_mean.append(mean_va)
-        val_scores_std.append(std_va)
-
-        print(f"   Fraction {frac*100:4.1f}% ({n_samples:,} pairs) -> Train F1: {mean_tr:.4f} | Val F1: {mean_va:.4f}")
-
-    # Plot Learning Curve
-    print("\n[3/3] Generating learning curves figure & table...")
-    fig_path = os.path.join(fig_dir, "learning_curve_xgboost.png")
-    plt.figure(figsize=(10, 6))
-    
-    plt.plot(sample_counts, train_scores_mean, 'o-', color='#e74c3c', label='Training F1-Score', linewidth=2)
-    plt.fill_between(
-        sample_counts,
-        np.array(train_scores_mean) - np.array(train_scores_std),
-        np.array(train_scores_mean) + np.array(train_scores_std),
-        alpha=0.15, color='#e74c3c'
+    results = compute_cv_learning_curve(
+        X_train,
+        y_train,
+        estimator_factory=lambda: CupidXGBoost(
+            n_estimators=100, max_depth=5, learning_rate=0.1,
+            subsample=0.8, colsample_bytree=0.8, n_jobs=-1, random_state=42,
+        ).model,
+        train_sizes=train_sizes,
+        n_splits=n_splits,
+        random_state=42,
     )
 
-    plt.plot(sample_counts, val_scores_mean, 's-', color='#2ecc71', label='Validation F1-Score', linewidth=2)
-    plt.fill_between(
-        sample_counts,
-        np.array(val_scores_mean) - np.array(val_scores_std),
-        np.array(val_scores_mean) + np.array(val_scores_std),
-        alpha=0.15, color='#2ecc71'
+    x = results["Training_Samples_Mean"].to_numpy()
+    fig, ax = plt.subplots(figsize=(10, 6))
+    ax.plot(x, results["Train_F1_Mean"], "o-", color="#e74c3c", label="Fold training F1")
+    ax.fill_between(
+        x,
+        results["Train_F1_Mean"] - results["Train_F1_Std"],
+        results["Train_F1_Mean"] + results["Train_F1_Std"],
+        alpha=0.15,
+        color="#e74c3c",
     )
+    ax.plot(x, results["Val_F1_Mean"], "s-", color="#2ecc71", label="Fold validation F1")
+    ax.fill_between(
+        x,
+        results["Val_F1_Mean"] - results["Val_F1_Std"],
+        results["Val_F1_Mean"] + results["Val_F1_Std"],
+        alpha=0.15,
+        color="#2ecc71",
+    )
+    ax.set_title("XGBoost Learning Curve — fold-local preprocessing")
+    ax.set_xlabel("Training rows per fold (mean actually used)")
+    ax.set_ylabel("F1-score")
+    ax.grid(True, linestyle="--", alpha=0.6)
+    ax.legend(loc="lower right")
+    fig.tight_layout()
 
-    plt.title("XGBoost Learning Curve: Bias-Variance & Sample Efficiency", fontsize=13, fontweight='bold', pad=15)
-    plt.xlabel("Training Observations ($N$)", fontsize=11)
-    plt.ylabel("F1-Score", fontsize=11)
-    plt.grid(True, linestyle='--', alpha=0.6)
-    plt.legend(loc='lower right', fontsize=11)
-    plt.tight_layout()
-    plt.savefig(fig_path, dpi=300, bbox_inches='tight')
-    plt.close()
-    print(f"   -> Saved: {fig_path}")
+    with ExperimentRun(ROOT, "learning_curves") as run:
+        run.write_dataframe("learning_curves.csv", results, index=False)
+        run.save_figure("learning_curve_xgboost.png", fig, dpi=300, bbox_inches="tight")
+        plt.close(fig)
+        output_dir = run.publish({
+            "model": "XGBoost",
+            "model_params": {
+                "n_estimators": 100, "max_depth": 5, "learning_rate": 0.1,
+                "subsample": 0.8, "colsample_bytree": 0.8, "random_state": 42,
+            },
+            "preprocessing": "CupidFoldPreprocessor fitted separately for every fold and fraction",
+            "cv": {"type": "StratifiedKFold", "n_splits": n_splits,
+                   "shuffle": True, "random_state": 42,
+                   "fractions_of_fold_train": train_sizes.tolist()},
+            "metrics": {
+                "max_fraction_train_f1": float(results.iloc[-1]["Train_F1_Mean"]),
+                "max_fraction_validation_f1": float(results.iloc[-1]["Val_F1_Mean"]),
+                "actual_training_sample_counts": results[[
+                    "Training_Samples_Mean", "Training_Samples_Min", "Training_Samples_Max"
+                ]].to_dict(orient="records"),
+            },
+            "train_rows": len(train_df),
+            "test_rows": len(holdout_df),
+            "external_test_evaluated": False,
+            "seed": 42,
+        })
+    print(f"Versioned learning-curve experiment published to: {output_dir}")
+    return output_dir
 
-    # Save CSV Data
-    df_results = pd.DataFrame({
-        "Training_Samples": sample_counts,
-        "Fraction": train_sizes,
-        "Train_F1_Mean": train_scores_mean,
-        "Train_F1_Std": train_scores_std,
-        "Val_F1_Mean": val_scores_mean,
-        "Val_F1_Std": val_scores_std
-    })
-    csv_path = os.path.join(tables_dir, "learning_curves_data.csv")
-    df_results.to_csv(csv_path, index=False)
-    print(f"   -> Saved: {csv_path}")
 
-    print("\nLearning curves execution complete!")
-
-
-if __name__ == '__main__':
+if __name__ == "__main__":
     compute_learning_curves()
