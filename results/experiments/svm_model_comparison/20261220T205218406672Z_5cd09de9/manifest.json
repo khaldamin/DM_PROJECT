@@ -1,0 +1,142 @@
+{
+  "experiment": "svm_model_comparison",
+  "run_id": "20261220T205218406672Z_5cd09de9",
+  "executed_at_utc": "2026-12-20T20:52:18.502482+00:00",
+  "model": [
+    "SVM (RBF default, 10k)",
+    "SVM (Tuned, 10k)"
+  ],
+  "model_params": {
+    "svm_parameter_grid": {
+      "classifier__estimator__C": [
+        0.25,
+        0.5,
+        1.0,
+        2.0,
+        5.0
+      ],
+      "classifier__estimator__kernel": [
+        "rbf",
+        "linear"
+      ],
+      "classifier__estimator__gamma": [
+        "scale",
+        "auto"
+      ]
+    },
+    "svm_search_trials": 6,
+    "svm_max_rows": 10000,
+    "svm_best_params": {
+      "kernel": "linear",
+      "gamma": "scale",
+      "C": 0.25
+    },
+    "calibration": "CalibratedClassifierCV(method='sigmoid', cv=3, ensemble=False)"
+  },
+  "preprocessing": "Fold-local Cupid preprocessing with StandardScaler and OneHotEncoder",
+  "cv": {
+    "type": "StratifiedKFold",
+    "n_splits": 3,
+    "shuffle": true,
+    "random_state": 42,
+    "comparison_rows": 10000,
+    "scoring": "f1",
+    "note": "Kernel SVM is evaluated on a bounded stratified training subset; external test metrics use the full untouched 20,000-row test split."
+  },
+  "metrics": {
+    "cv_summary": [
+      {
+        "Model": "SVM (RBF default, 10k)",
+        "Accuracy_Mean": 0.7165004742825812,
+        "Precision_Mean": 0.7053852584794589,
+        "Recall_Mean": 0.5818597777310164,
+        "F1-Score_Mean": 0.637654880257104,
+        "ROC-AUC_Mean": 0.7767969290414026,
+        "Accuracy_Std": 0.00491551174679884,
+        "Precision_Std": 0.004631620176154101,
+        "Recall_Std": 0.012925508771983979,
+        "F1-Score_Std": 0.008930722650910161,
+        "ROC-AUC_Std": 0.005555528336927313,
+        "Fit_Seconds_Mean": 6.850439033354633,
+        "Prediction_Seconds_Mean": 3.364482200006023
+      },
+      {
+        "Model": "SVM (Tuned, 10k)",
+        "Accuracy_Mean": 0.7191007943025856,
+        "Precision_Mean": 0.7049747778382516,
+        "Recall_Mean": 0.59305560313258,
+        "F1-Score_Mean": 0.6441089361990046,
+        "ROC-AUC_Mean": 0.786912286042694,
+        "Accuracy_Std": 0.009533491392038046,
+        "Precision_Std": 0.010614652127041787,
+        "Recall_Std": 0.02031214405893328,
+        "F1-Score_Std": 0.0152278135680796,
+        "ROC-AUC_Std": 0.010654383024941115,
+        "Fit_Seconds_Mean": 3.597753099980764,
+        "Prediction_Seconds_Mean": 0.4430041000402222
+      }
+    ],
+    "external_test": [
+      {
+        "Model": "SVM (RBF default, 10k)",
+        "Evaluation": "External test",
+        "Train_Rows": 10000,
+        "Accuracy": 0.71855,
+        "Precision": 0.7058823529411765,
+        "Recall": 0.5890858208955224,
+        "F1-Score": 0.6422169961227993,
+        "ROC-AUC": 0.7803892254196454,
+        "Fit_Seconds": 9.082933699944988,
+        "Prediction_Seconds": 16.57552409998607
+      },
+      {
+        "Model": "SVM (Tuned, 10k)",
+        "Evaluation": "External test",
+        "Train_Rows": 10000,
+        "Accuracy": 0.7192,
+        "Precision": 0.7068772714565278,
+        "Recall": 0.589668843283582,
+        "F1-Score": 0.6429752066115703,
+        "ROC-AUC": 0.7896661302697385,
+        "Fit_Seconds": 8.400347199989483,
+        "Prediction_Seconds": 3.8110060000326484
+      }
+    ],
+    "svm_best_cv_f1": 0.6441089361990046
+  },
+  "train_rows": 10000,
+  "test_rows": 20000,
+  "outer_training_partition_rows": 80000,
+  "seed": 42,
+  "production_artifacts_changed": false,
+  "library_versions": {
+    "numpy": "2.3.3",
+    "pandas": "2.3.3",
+    "scikit-learn": "1.9.1",
+    "scipy": "1.16.2",
+    "xgboost": "3.4.1"
+  },
+  "artifacts": [
+    {
+      "path": "cv_fold_metrics.csv",
+      "size_bytes": 1028,
+      "sha256": "52eac94fe56cc58593d9422ae74b0f8082beec56065834d5fcdf447243f0be96"
+    },
+    {
+      "path": "cv_summary.csv",
+      "size_bytes": 690,
+      "sha256": "9185686176ac3055cb9f4db1ae0f61a53d31ee12ef0d7009f918eee6104b34b8"
+    },
+    {
+      "path": "external_test_metrics.csv",
+      "size_bytes": 428,
+      "sha256": "6ab66ebfc36d0cd141cbd35b4663461bd7b3fda05add40fea7a5a6b74d1cb97a"
+    },
+    {
+      "path": "svm_tuning_results.csv",
+      "size_bytes": 1788,
+      "sha256": "9939e547109e154c4584c8fc0ba9e184e8868296eafedb300ec2540e9a620131"
+    }
+  ],
+  "artifact_inventory_excludes": "manifest.json (self-referential hash omitted)"
+}

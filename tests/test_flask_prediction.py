@@ -384,7 +384,7 @@ class TestModelComparisonSources:
 
         assert api_response.status_code == 200
         body = api_response.get_json()
-        assert len(body["models"]) == 5
+        assert len(body["models"]) == 8
         assert [row["Model"] for row in body["models"]] == [row["Model"] for row in comparison]
         assert body["models"] == comparison
         assert summary["best_model"] == "Tuned XGBoost"
