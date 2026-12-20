@@ -60,7 +60,7 @@ def test_pipeline_writes_expected_artifacts_and_compatible_models(monkeypatch):
         run_dir = main(output_root=temp_dir)
         results_dir = str(run_dir)
         assert len(tuning_splitters) == 1
-        assert len(reporting_splitters) == 4
+        assert len(reporting_splitters) == 5
         assert all(splitter is tuning_splitters[0] for splitter in reporting_splitters)
         synthetic_train, _ = train_test_split(
             _synthetic_data(), test_size=0.2, random_state=42,
@@ -76,20 +76,39 @@ def test_pipeline_writes_expected_artifacts_and_compatible_models(monkeypatch):
 
         comparison = original_read_csv(os.path.join(results_dir, "tables", "model_comparison.csv"))
         assert comparison["Model"].tolist() == [
-            "Logistic Regression", "Decision Tree", "Random Forest", "XGBoost", "SVM", "Tuned XGBoost"
+            "Logistic Regression",
+            "Decision Tree",
+            "Random Forest",
+            "AdaBoost",
+            "XGBoost",
+            "Tuned XGBoost",
+            "Logistic Regression (OOF Threshold)",
+            "Tuned XGBoost (OOF Threshold)",
         ]
+        assert "Threshold" in comparison.columns
         assert os.path.getsize(os.path.join(results_dir, "tables", "tuning_results.csv")) > 0
         tuning = original_read_csv(os.path.join(results_dir, "tables", "tuning_results.csv"))
         assert {"mean_test_score", "std_test_score", "rank_test_score", "mean_fit_time", "mean_score_time"}.issubset(tuning.columns)
         assert tuning["rank_test_score"].is_monotonic_increasing
+        threshold_table = original_read_csv(os.path.join(results_dir, "tables", "threshold_optimization.csv"))
+        assert {"Model", "Threshold", "OOF_Accuracy", "OOF_Precision", "OOF_Recall", "OOF_F1"}.issubset(threshold_table.columns)
+        assert set(threshold_table["Model"]) == {"Logistic Regression", "Tuned XGBoost"}
         cv = original_read_csv(os.path.join(results_dir, "tables", "cross_validation.csv"))
         assert {"Model", "Fold", "F1-Score"}.issubset(cv.columns)
         assert {"Mean", "Std"}.issubset(set(cv["Fold"]))
+        tuned_cv = cv[cv["Model"] == "Tuned XGBoost (RandomizedSearchCV)"]
+        assert {"Mean", "Std"}.issubset(set(tuned_cv["Fold"]))
 
         with open(os.path.join(results_dir, "summary.json"), encoding="utf-8") as summary_file:
             summary = json.load(summary_file)
         assert summary["best_model"] == "Tuned XGBoost"
         assert "best_cv_score" in summary
+        assert "best_cv_std" in summary
+        assert "best_threshold" in summary
+        assert 0.2 <= summary["best_threshold"] <= 0.8
+        assert "optimal_threshold_metrics" in summary
+        assert "threshold_optimization" in summary
+        assert {"Logistic Regression", "Tuned XGBoost"}.issubset(summary["threshold_optimization"].keys())
         preprocessor = CupidDataPreprocessor.load(os.path.join(results_dir, "preprocessor.pkl"))
         model = BaseModel.load(os.path.join(results_dir, "best_model.pkl"))
         raw_observation = _synthetic_data().drop(columns="compatible").iloc[[0]]
