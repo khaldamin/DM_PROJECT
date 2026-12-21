@@ -1,15 +1,14 @@
 # 💘 Cupid Matchmaking — Machine Learning Compatibility & Profiling
 
-![Python](https://img.shields.io/badge/Python-3.10%2B-blue?logo=python)
+![Python](https://img.shields.io/badge/Python-3.12%2B-blue?logo=python)
 ![scikit-learn](https://img.shields.io/badge/scikit--learn-1.x-orange?logo=scikit-learn)
 ![XGBoost](https://img.shields.io/badge/XGBoost-tuned-green)
 ![SHAP](https://img.shields.io/badge/XAI-SHAP-purple)
 ![Flask](https://img.shields.io/badge/Flask-web--app-lightgrey?logo=flask)
-![Tests](https://img.shields.io/badge/tests-76%20test%20functions-blue)
-![License](https://img.shields.io/badge/license-MIT-blue)
+![Tests](https://img.shields.io/badge/tests-169%20passed-brightgreen)
 
 > **Can machine learning predict romantic compatibility and segment human temperaments?**  
-> Cupid Matchmaking is an end-to-end data science and machine learning system that predicts compatibility between partner profile pairs using demographic data, Big 5 personality traits, and lifestyle metrics. It combines **supervised predictive modeling**, **unsupervised personality clustering**, **SHAP explainability**, and a **real-time Flask web application**.
+> Cupid Matchmaking is an end-to-end data science and machine learning system that predicts compatibility between partner profile pairs using demographic data, Big 5 personality traits, and lifestyle metrics. It combines **supervised predictive modeling**, **SHAP explainability**, and a **Flask web application**. A personality clustering study is included as an **exploratory side analysis, outside the predictive pipeline**.
 
 ---
 
@@ -22,8 +21,8 @@
 - [Supervised Learning Models](#-supervised-learning-models)
 - [Results & Benchmark](#-results--benchmark)
 - [Model Explainability (SHAP XAI)](#-model-explainability-shap-xai)
-- [Unsupervised Learning & Clustering](#-unsupervised-learning--clustering)
-- [Cross-Archetype Compatibility Affinity](#-cross-archetype-compatibility-affinity)
+- [Exploratory Side Analysis: Clustering](#-exploratory-side-analysis-clustering)
+- [Cross-Archetype Compatibility Affinity](#-cross-archetype-compatibility-affinity-exploratory)
 - [Web Application (Flask API)](#-web-application-flask-api)
 - [Installation & Quickstart](#-installation--quickstart)
 - [Running Tests](#-running-tests)
@@ -34,11 +33,11 @@
 
 ## 🌟 Overview & Architecture
 
-Cupid AI provides a dual-engine architecture:
-1. **Supervised Prediction Engine**: The saved Tuned XGBoost pipeline achieves an **ROC-AUC of 0.796871** and **72.645% Accuracy** on the 20,000-row hold-out test set.
-2. **Unsupervised Profiling Engine**: Exploratory segmentation of a 15,000-profile sample with K-Means, Ward Hierarchical, and DBSCAN. The four K-Means groups are descriptive; the recorded silhouette score indicates weak separation.
+Cupid AI is organised around one predictive pipeline:
+1. **Supervised Prediction Engine**: The saved Tuned XGBoost pipeline records an **ROC-AUC of 0.7970** and **72.57% Accuracy** (threshold 0.5) on the 20,000-row hold-out test set.
+2. **Exploratory side analysis (not used by the predictive model)**: segmentation of a 15,000-profile sample with K-Means, Ward Hierarchical, and DBSCAN. The four K-Means groups are descriptive; the recorded silhouette score indicates weak separation.
 3. **Explainable AI Layer (SHAP)**: Global feature attribution and local waterfall explanations explaining *why* a couple is compatible or incompatible.
-4. **Production Web Application**: Interactive Glassmorphism UI built on Flask with real-time prediction, health checks, and metadata endpoints.
+4. **Web Application**: Interactive Glassmorphism UI built on Flask (course project, not a validated production service) with real-time prediction, health checks, and metadata endpoints.
 
 ---
 
@@ -59,7 +58,7 @@ DM_PROJECT/
 │   ├── 04_decision_tree.ipynb               # Decision Tree classifier
 │   ├── 05_random_forest.ipynb               # Random Forest ensemble
 │   ├── 06_xgboost.ipynb                     # XGBoost gradient boosting
-│   ├── 07_evaluation_tuning.ipynb           # RandomizedSearchCV & CV
+│   └── 07_evaluation_tuning.ipynb           # RandomizedSearchCV & CV
 ├── src/
 │   ├── data/
 │   │   └── preprocessing.py                 # CupidDataPreprocessor pipeline
@@ -69,6 +68,8 @@ DM_PROJECT/
 │   │   ├── decision_tree.py                # CupidDecisionTree
 │   │   ├── random_forest.py                # CupidRandomForest
 │   │   ├── xgboost_model.py                # CupidXGBoost
+│   │   ├── adaboost_model.py               # CupidAdaBoost
+│   │   ├── svm_model.py / knn_model.py     # Separate benchmarks
 │   │   └── clustering.py                   # KMeans, Hierarchical & DBSCAN
 │   ├── evaluation/                          # Metrics, CV, Tuning & SHAP
 │   │   ├── metrics.py
@@ -87,7 +88,7 @@ DM_PROJECT/
 │   └── tables/                              # Evaluation CSVs (Comparison, Affinity...)
 ├── docs/                                    # Dataset, methodology, and evaluation documentation
 ├── static/ & templates/                     # Flask Glassmorphism Frontend (HTML, CSS, JS)
-├── tests/                                   # Pytest unit and integration suite (76 test functions)
+├── tests/                                   # Pytest unit and integration suite (169 test cases)
 └── app.py                                   # Flask web application server
 ```
 
@@ -127,38 +128,35 @@ To capture inter-partner differences and concordance, `CupidDataPreprocessor` en
 
 ## 🤖 Supervised Learning Models
 
-The saved comparison artifact contains five reported configurations evaluated on a stratified 80% train / 20% test split. The current training script also declares an SVM, but the saved comparison contains no SVM result; it is therefore not included below.
+All models use the same stratified 80/20 split (`random_state=42`). The main pipeline compares Logistic Regression, Decision Tree, Random Forest, AdaBoost, XGBoost and Tuned XGBoost. Tuning uses `RandomizedSearchCV` (24 trials, 3-fold stratified CV, F1 scoring; best CV F1 0.6616). SVM is benchmarked separately on a 10,000-row training subsample.
 
-1. **Logistic Regression**: Linear baseline with $L_2$ regularization.
-2. **Decision Tree**: Non-linear tree classifier (`max_depth=12`, `min_samples_split=10`).
-3. **Random Forest**: Ensemble bagging classifier with 100 trees (`max_depth=14`).
-4. **XGBoost (Default)**: Gradient boosted trees with default hyperparameters.
-5. **Tuned XGBoost**: Optimized via `RandomizedSearchCV` across a 5D parameter grid with 3-fold Stratified CV.
-
-### Best Tuned Hyperparameters:
+### Best Tuned Hyperparameters
 ```json
-{
-  "n_estimators": 200,
-  "max_depth": 6,
-  "learning_rate": 0.12,
-  "subsample": 0.9,
-  "colsample_bytree": 0.8
-}
+{"n_estimators": 250, "max_depth": 5, "learning_rate": 0.08, "subsample": 0.9, "colsample_bytree": 0.7}
 ```
 
 ---
 
 ## 📈 Results & Benchmark
 
-Evaluation on the hold-out test set ($N=20,000$). The Tuned XGBoost row was independently re-evaluated from the saved model, preprocessor, and existing stratified split. The other rows below are copied from `results/model_comparison.csv`; they were not independently re-evaluated for this documentation update.
+Hold-out test set ($N=20,000$), source: `results/model_comparison.csv`.
 
-| Model | Accuracy | Precision | Recall | F1-Score | ROC-AUC |
-|---|:---:|:---:|:---:|:---:|:---:|
-| Logistic Regression | 0.7235 | 0.7013 | 0.6186 | 0.6574 | 0.7934 |
-| Decision Tree | 0.6868 | 0.6577 | 0.5623 | 0.6062 | 0.7253 |
-| Random Forest | 0.7168 | 0.6991 | 0.5958 | 0.6434 | 0.7882 |
-| XGBoost | 0.7241 | 0.7016 | 0.6206 | 0.6586 | 0.7960 |
-| **Tuned XGBoost** 🏆 | **0.7265** | **0.7042** | **0.6242** | **0.6618** | **0.7969** |
+| Model | Threshold | Accuracy | Precision | Recall | F1-Score | ROC-AUC |
+|---|:---:|:---:|:---:|:---:|:---:|:---:|
+| Logistic Regression | 0.500 | 0.7235 | 0.7013 | 0.6186 | 0.6574 | 0.7934 |
+| Decision Tree | 0.500 | 0.6868 | 0.6577 | 0.5623 | 0.6062 | 0.7253 |
+| Random Forest | 0.500 | 0.7168 | 0.6991 | 0.5958 | 0.6434 | 0.7882 |
+| AdaBoost | 0.500 | 0.7215 | 0.6972 | 0.6194 | 0.6560 | 0.7904 |
+| XGBoost | 0.500 | 0.7241 | 0.7016 | 0.6206 | 0.6586 | 0.7960 |
+| **Tuned XGBoost** 🏆 | 0.500 | **0.7257** | **0.7038** | **0.6220** | **0.6604** | **0.7970** |
+| Logistic Regression (OOF threshold) | 0.340 | 0.6917 | 0.6049 | 0.8098 | 0.6925 | 0.7934 |
+| Tuned XGBoost (OOF threshold) | 0.335 | 0.6930 | 0.6054 | 0.8152 | 0.6948 | 0.7970 |
+
+- Thresholds are selected on out-of-fold training predictions only. They raise F1 and recall, and lower precision and accuracy.
+- The web application still classifies at **0.5**; the optimal threshold is displayed as metadata and is not applied.
+- Logistic Regression is very close to Tuned XGBoost (ROC-AUC gap 0.0035). A corrected resampled t-test on a fixed, untuned XGBoost configuration shows no evidence that it beats Logistic Regression (see [`EXPERIMENTAL_RESULTS.md`](EXPERIMENTAL_RESULTS.md)).
+
+See also the [Model Card](docs/MODEL_CARD.md) for intended use and limitations.
 
 ---
 
@@ -166,7 +164,15 @@ Evaluation on the hold-out test set ($N=20,000$). The Tuned XGBoost row was inde
 
 To satisfy modern interpretability standards, Cupid integrates **SHAP (SHapley Additive exPlanations)**:
 
-- **Global Attribution** (`results/figures/shap_summary.png`): Identifies that `diff_career_ambition`, `personality_euclidean_dist`, `same_love_language`, and `same_location` are the dominant global drivers of compatibility.
+- **Global Attribution**: mean |SHAP| of the saved Tuned XGBoost on the 20,000 test pairs (log-odds units). The three dominant drivers are:
+
+| Rank | Feature | Mean \|SHAP\| | Direction |
+|:---:|---|:---:|---|
+| 1 | `same_love_language` | 0.6220 | shared language raises the score |
+| 2 | `avg_trait_diff` | 0.4606 | larger gap lowers the score |
+| 3 | `diff_career_ambition` | 0.3515 | larger gap lowers the score |
+
+`personality_euclidean_dist` ranks only 8th (0.0886). [`docs/SHAP_AUDIT.md`](docs/SHAP_AUDIT.md) is a historical snapshot (1,000 rows, earlier model): same top 3, different magnitudes. SHAP describes the model, not causal effects.
 - **Local Waterfall Attribution** (`results/figures/shap_waterfall.png`): Computes individual Shapley values for any specific profile pair, pinpointing the exact factors contributing to compatibility or creating friction.
 
 Run SHAP generation independently:
@@ -176,7 +182,9 @@ python src/run_shap_analysis.py
 
 ---
 
-## 🔮 Unsupervised Learning & Clustering
+## 🔮 Exploratory Side Analysis: Clustering
+
+> ⚠️ **Exploratory only — outside the predictive pipeline.** Cluster labels are not inputs of the model (K-Means silhouette = 0.0851).
 
 User profile segmentation across 8 personality and lifestyle dimensions:
 
@@ -204,9 +212,9 @@ it does not replace the historical figures or tables referenced below.
 
 ---
 
-## 🧩 Cross-Archetype Compatibility Affinity
+## 🧩 Cross-Archetype Compatibility Affinity (exploratory)
 
-Cupid bridges unsupervised clustering and supervised matchmaking by evaluating the **cross-cluster compatibility rate**:
+Descriptive compatibility rate of the synthetic labels for each pair of groups:
 
 | Partner A \ Partner B | 0. Grounded Stabilizers | 1. Dynamic Visionaries | 2. Spontaneous Socializers | 3. Independent Thinkers |
 |---|:---:|:---:|:---:|:---:|
@@ -237,8 +245,10 @@ The Flask web app exposes an interactive Glassmorphism UI and a REST API:
 git clone https://github.com/khaldamin/DM_PROJECT.git
 cd DM_PROJECT
 
-# 2. Install dependencies
-# No dependency manifest is currently included in the repository.
+# 2. Create a virtual environment (Python 3.12+) and install dependencies
+python -m venv .venv
+source .venv/bin/activate        # Windows PowerShell: .venv\Scripts\Activate.ps1
+pip install -r requirements.txt
 
 # 3. Launch Flask Web Application
 python app.py
@@ -262,6 +272,14 @@ $env:CUPID_DEBUG = "1"
 python app.py
 ```
 
+Docker alternative:
+```bash
+docker build -t cupid .
+docker run -p 5000:5000 cupid
+```
+
+See [`docs/REPRODUCIBILITY_GUIDE.md`](docs/REPRODUCIBILITY_GUIDE.md) for seeds and checksums.
+
 To retrain models from scratch:
 ```bash
 python src/train_and_evaluate.py
@@ -279,12 +297,13 @@ validation setup, and the commands for the additional analyses.
 
 ## 🧪 Running Tests
 
-The repository contains **140 collected test cases** across unit and integration modules. The latest full local run completed with all 140 passing. The tests cover:
+The repository contains **169 test cases** across unit and integration modules; all 169 passed on the last verification (December 2026, Python 3.12). The tests cover:
 - Prevention of data leakage during scaling and encoding
 - Stratified cross-validation fold preprocessor isolation
 - Flask API contract, error handling, and health endpoints
 - K-Means, Hierarchical, and DBSCAN clustering logic
 - SHAP global and local attribution mechanics
+- Dyadic symmetry (A, B) vs (B, A)
 
 ```bash
 python -m pytest tests/ -v
@@ -308,4 +327,10 @@ python -m pytest tests/ -v
 
 ## 🎤 Soutenance & Presentation
 
-No slide deck is currently present in the repository. The dataset and methodology are documented in [`DATASET_DOCUMENTATION.md`](docs/DATASET_DOCUMENTATION.md) and [`ENHANCED_METHODOLOGY.md`](docs/ENHANCED_METHODOLOGY.md); model results and their limitations are summarized in [`EXPERIMENTAL_RESULTS.md`](EXPERIMENTAL_RESULTS.md) and [`EVALUATION_REPORT.md`](docs/EVALUATION_REPORT.md).
+- Slides (Marp): [`slides_soutenance.md`](slides_soutenance.md)
+- [Model Card](docs/MODEL_CARD.md) · [Project documentation](docs/PROJECT_DOCUMENTATION.md) · [Experimental results](EXPERIMENTAL_RESULTS.md)
+- [Dataset documentation](docs/DATASET_DOCUMENTATION.md) · [Methodology](docs/ENHANCED_METHODOLOGY.md)
+
+```bash
+npx @marp-team/marp-cli slides_soutenance.md --pptx
+```
