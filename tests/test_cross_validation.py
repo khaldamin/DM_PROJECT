@@ -4,11 +4,11 @@ from sklearn.model_selection import StratifiedKFold
 from sklearn.pipeline import Pipeline
 from sklearn.tree import DecisionTreeClassifier
 
-import src.evluation.cross_validation as cross_validation
+import src.evaluation.cross_validation as cross_validation
 from src.data.preprocessing import CupidDataPreprocessor
 from src.models import CupidDecisionTree
 from src.train_and_evaluate import CupidFoldPreprocessor
-from src.evluation.tuning import tune_hyperparameters
+from src.evaluation.tuning import tune_hyperparameters
 
 
 def _make_raw_data(n_rows=30):

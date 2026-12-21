@@ -36,8 +36,7 @@ DM_PROJECT/
 │   ├── 04_decision_tree.ipynb                   # Decision tree classifier
 │   ├── 05_random_forest.ipynb                   # Random forest ensemble
 │   ├── 06_xgboost.ipynb                         # Gradient boosting
-│   ├── 07_evaluation_tuning.ipynb               # RandomizedSearchCV & Stratified CV
-│   └── 08_clustering.ipynb                      # K-Means, Hierarchical, DBSCAN
+│   └── 07_evaluation_tuning.ipynb               # RandomizedSearchCV & Stratified CV
 ├── src/
 │   ├── data/
 │   │   └── preprocessing.py                     # CupidDataPreprocessor pipeline
