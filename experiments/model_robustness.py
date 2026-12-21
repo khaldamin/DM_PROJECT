@@ -26,6 +26,12 @@ from src.models.xgboost_model import CupidXGBoost
 from src.evaluation.experiment_tracking import ExperimentRun
 
 
+TRAITS = [
+    "openness", "extraversion", "agreeableness", "conscientiousness",
+    "chronotype", "spontaneity", "emotional_expressiveness", "career_ambition",
+]
+
+
 def run_robustness_analysis():
     print("==================================================")
     print(" Cupid AI: Model Robustness & Stress-Testing")
@@ -87,12 +93,17 @@ def run_robustness_analysis():
     noise_f1s = []
     noise_aucs = []
 
+    # Noise is applied to the RAW continuous traits, then every derived feature is
+    # recomputed by the fitted preprocessor. Binary/one-hot columns stay valid.
+    # sigma is expressed as a fraction of each trait's training standard deviation.
     for sigma in noise_levels:
-        if sigma == 0.0:
-            X_noisy = X_te_clean
-        else:
-            noise = np.random.RandomState(42).normal(0, sigma, size=X_te_clean.shape)
-            X_noisy = X_te_clean + noise
+        noisy_df = test_df.copy()
+        rng = np.random.RandomState(42)
+        for side in "ab":
+            for trait in TRAITS:
+                column = f"{side}_{trait}"
+                noisy_df[column] += rng.normal(0, sigma * train_df[column].std(), len(noisy_df))
+        X_noisy = X_te_clean if sigma == 0.0 else prep.transform(noisy_df)
 
         preds = base_model.predict(X_noisy)
         probas = base_model.predict_proba(X_noisy)[:, 1]
@@ -110,7 +121,7 @@ def run_robustness_analysis():
     plt.plot(noise_levels, noise_f1s, 'o-', color='#e74c3c', label='F1-Score under Input Noise', linewidth=2)
     plt.plot(noise_levels, noise_aucs, 's-', color='#2980b9', label='ROC-AUC under Input Noise', linewidth=2)
     plt.title("Model Graceful Degradation Under Gaussian Input Noise", fontsize=12, fontweight='bold', pad=12)
-    plt.xlabel("Gaussian Noise Standard Deviation ($\sigma$)", fontsize=11)
+    plt.xlabel(r"Noise level on raw traits ($\sigma$, fraction of trait std)", fontsize=11)
     plt.ylabel("Hold-out Performance", fontsize=11)
     plt.grid(True, linestyle='--', alpha=0.6)
     plt.legend(loc='lower left')
@@ -145,6 +156,7 @@ def run_robustness_analysis():
             "random_state": "per-seed for multi-split evaluation; 42 for noise experiment",
         },
         "preprocessing": "CupidDataPreprocessor fit on each outer training split",
+            "noise_protocol": "raw continuous traits, sigma x train std, features recomputed",
         "cv": {"type": "repeated_stratified_holdout", "seeds": seeds,
                "test_size": 0.2, "noise_levels": noise_levels},
         "metrics": summary,

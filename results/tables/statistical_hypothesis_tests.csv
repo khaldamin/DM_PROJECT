@@ -1,4 +1,4 @@
-Comparison,XGBoost_Mean_F1,Baseline_Mean_F1,Mean_Difference,Wilcoxon_Statistic,p_value,Significant_at_alpha_0_05
-XGBoost vs Logistic Regression,0.6517,0.6552,-0.0035,11.0,0.958008,False
-XGBoost vs Decision Tree,0.6517,0.6017,0.05,55.0,0.000977,True
-XGBoost vs Random Forest,0.6517,0.6347,0.017,55.0,0.000977,True
+Comparison,Test_Method,Alternative_Hypothesis,Difference_Direction,XGBoost_Mean_F1,Baseline_Mean_F1,Mean_Difference,Corrected_t_Statistic,p_value,p_value_raw,p_value_adjusted,Significant_at_alpha_0_05
+XGBoost vs Logistic Regression,Nadeau-Bengio corrected resampled t-test (one-sided),mean fold F1(XGBoost) > mean fold F1(comparison model),positive values favor XGBoost,0.6541975573311556,0.662505172801337,-0.008307615470181407,-2.123701883403524,0.9686702134487785,0.9686702134487785,0.9686702134487785,False
+XGBoost vs Decision Tree,Nadeau-Bengio corrected resampled t-test (one-sided),mean fold F1(XGBoost) > mean fold F1(comparison model),positive values favor XGBoost,0.6541975573311556,0.6103990656025587,0.0437984917285969,5.759989215660955,0.00013642170499598557,0.00013642170499598557,0.0004092651149879567,True
+XGBoost vs Random Forest,Nadeau-Bengio corrected resampled t-test (one-sided),mean fold F1(XGBoost) > mean fold F1(comparison model),positive values favor XGBoost,0.6541975573311556,0.6376210861430182,0.01657647118813741,3.0772598978012717,0.006599128831981329,0.006599128831981329,0.013198257663962659,True

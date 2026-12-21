@@ -1,7 +1,7 @@
 # 📊 Experimental Results & Benchmark Analysis — Cupid AI
 
 > **Dataset:** Cupid Matchmaking Dataset (100,000 observations, 80,000 Train / 20,000 Test)  
-> **Evaluation Date:** November 2026  
+> **Evaluation Date:** December 2026  
 > **Target:** Binary Compatibility Classification (`compatible` $\in \{0, 1\}$)  
 > **Status:** Recorded project results; see the verification notes below.
 
@@ -9,71 +9,102 @@ The raw dataset contains 100,000 observations: 57,119 class 0 (57.119%) and 42,8
 
 ---
 
-## 1. Executive Summary of Experimental Findings
+## 1. Executive Summary
 
-The saved **Tuned XGBoost** model was evaluated on the existing stratified hold-out set of 20,000 pairs. Re-evaluation using the saved model and preprocessor gives **Accuracy 0.72645**, **Precision 0.704249**, **Recall 0.624184**, **F1 0.661804**, and **ROC-AUC 0.796871**. These are predictive metrics on the supplied synthetic dataset; they do not establish real-world romantic compatibility.
-
-The results CSV records Logistic Regression at **ROC-AUC 0.7934** and **F1 0.6574**. This row, like the other non-tuned rows below, was not independently re-evaluated during this documentation update. The fitted preprocessing artifact produces 73 columns, including 17 derived dyadic features. These scores describe prediction of the dataset's synthetic label and should not be interpreted as evidence about real relationships.
+The saved **Tuned XGBoost** model, evaluated on the 20,000-pair stratified hold-out set, records **Accuracy 0.7257**, **Precision 0.7038**, **Recall 0.6220**, **F1 0.6604** and **ROC-AUC 0.7970** at threshold 0.5 (`results/summary.json`). These metrics describe prediction of a synthetic label and are not evidence about real relationships.
 
 ---
 
-## 2. Supervised Learning Model Comparison
+## 2. Model Comparison (external test set)
 
-The table below reproduces the five rows in `results/model_comparison.csv`. Only the Tuned XGBoost row was independently re-evaluated from the saved artifacts in this review; the other rows are recorded values and have not been independently re-evaluated here. The separate `results/tables/model_comparison.csv` contains four different rows and is not used as the source for this table.
+Source: `results/model_comparison.csv`.
 
-| Model Paradigm | Accuracy | Precision | Recall | F1-Score | ROC-AUC |
+| Model | Threshold | Accuracy | Precision | Recall | F1 | ROC-AUC |
+|---|:---:|:---:|:---:|:---:|:---:|:---:|
+| Logistic Regression | 0.5 | 0.7235 | 0.7013 | 0.6186 | 0.6574 | 0.7934 |
+| Decision Tree | 0.5 | 0.6868 | 0.6577 | 0.5623 | 0.6062 | 0.7253 |
+| Random Forest | 0.5 | 0.7168 | 0.6991 | 0.5958 | 0.6434 | 0.7882 |
+| AdaBoost | 0.5 | 0.7215 | 0.6972 | 0.6194 | 0.6560 | 0.7904 |
+| XGBoost | 0.5 | 0.7241 | 0.7016 | 0.6206 | 0.6586 | 0.7960 |
+| Tuned XGBoost | 0.5 | 0.7257 | 0.7038 | 0.6220 | 0.6604 | 0.7970 |
+| Logistic Regression (OOF threshold) | 0.340 | 0.6917 | 0.6049 | 0.8098 | 0.6925 | 0.7934 |
+| Tuned XGBoost (OOF threshold) | 0.335 | 0.6930 | 0.6054 | 0.8152 | 0.6948 | 0.7970 |
+
+Thresholds were chosen on out-of-fold training predictions. They raise F1 and recall at the cost of precision and accuracy.
+
+SVM is benchmarked separately on a 10,000-row training subsample (`experiments/svm_experiment.py`): tuned linear SVM F1 0.6430, ROC-AUC 0.7897. Its training size differs, so it is not directly comparable with the rows above.
+
+### Why is Logistic Regression so close to XGBoost?
+
+The ROC-AUC gap is 0.0035 (0.7934 vs 0.7970). A plausible explanation, not tested here, is that the engineered dyadic features (absolute differences, match indicators, distances) already encode most of the pairwise signal in a form a linear model can use, leaving little non-linear structure for boosted trees to exploit. An ablation of the derived features for both models would test this.
+
+---
+
+## 3. Cross-Validation and Statistical Tests
+
+10-fold stratified CV on a 25,000-row training subset, fold-local preprocessing (`experiments/statistical_model_comparison.py`). XGBoost here uses fixed parameters (100 trees, depth 5, learning rate 0.1); it is **not** the tuned model.
+
+| Model | Mean F1 | Std (folds) |
+|---|:---:|:---:|
+| Logistic Regression | 0.6625 | 0.0143 |
+| XGBoost | 0.6542 | 0.0106 |
+| Random Forest | 0.6376 | 0.0096 |
+| Decision Tree | 0.6104 | 0.0179 |
+
+Nadeau–Bengio corrected resampled t-test, one-sided (XGBoost > baseline), Holm–Bonferroni across three comparisons:
+
+| XGBoost vs | Mean F1 difference | t | Raw p | Adjusted p | Significant (0.05) |
 |---|:---:|:---:|:---:|:---:|:---:|
-| **Logistic Regression** | 0.7235 | 0.7013 | 0.6186 | 0.6574 | 0.7934 |
-| **Decision Tree** | 0.6868 | 0.6577 | 0.5623 | 0.6062 | 0.7253 |
-| **Random Forest** | 0.7168 | 0.6991 | 0.5958 | 0.6434 | 0.7882 |
-| **XGBoost** | 0.7241 | 0.7016 | 0.6206 | 0.6586 | 0.7960 |
-| **Tuned XGBoost** | **0.7265** | **0.7042** | **0.6242** | **0.6618** | **0.7969** |
+| Logistic Regression | -0.0083 | -2.12 | 0.969 | 0.969 | No |
+| Decision Tree | +0.0438 | 5.76 | 0.00014 | 0.00041 | Yes |
+| Random Forest | +0.0166 | 3.08 | 0.0066 | 0.0132 | Yes |
 
-```text
-Performance Metrics Radar Summary
-──────────────────────────────────────────────────────────────────
-Metric             Logistic Reg.    Random Forest    Tuned XGBoost
-──────────────────────────────────────────────────────────────────
-Accuracy              72.35%           71.68%           72.65% ★
-Precision             70.13%           69.91%           70.42% ★
-Recall                61.86%           59.58%           62.42% ★
-F1-Score              65.74%           64.34%           66.18% ★
-ROC-AUC               0.7934           0.7882           0.7969 ★
-──────────────────────────────────────────────────────────────────
-```
+There is no evidence that this XGBoost configuration beats Logistic Regression. The one-sided test does not establish that the two are equivalent, nor that Logistic Regression is better. The results are exploratory.
 
 ---
 
-## 3. Stratified Cross-Validation Dynamics
+## 4. Hyperparameter Optimization
 
-To verify fold-to-fold generalization and guard against partition variance, 3-fold Stratified Cross-Validation was conducted across the 80,000 training observations with full fold-wise preprocessor isolation:
+`RandomizedSearchCV`, 24 trials, 3-fold stratified CV, F1 scoring. Best CV F1: **0.6616** (std 0.0020).
 
-| Evaluated Model | Fold 1 (F1) | Fold 2 (F1) | Fold 3 (F1) | Mean F1-Score | Standard Deviation ($\sigma$) |
-|---|:---:|:---:|:---:|:---:|:---:|
-| **Decision Tree** | 0.6071 | 0.6113 | 0.5990 | 0.6058 | $\pm$ 0.0051 |
-| **Random Forest** | 0.6460 | 0.6473 | 0.6421 | 0.6452 | $\pm$ 0.0022 |
-| **Logistic Regression** | 0.6634 | 0.6603 | 0.6582 | 0.6607 | $\pm$ 0.0021 |
-| **XGBoost (Default)** | 0.6631 | 0.6623 | 0.6572 | 0.6609 | $\pm$ 0.0026 |
-| **Tuned XGBoost (RandomizedSearch)** | — | — | — | **0.660766** | Not recorded in the matching summary |
-
-The tuned model's saved summary reports best CV F1 **0.660766**. No matching fold-wise standard deviation is available in that summary. Similar fold scores describe variation across these partitions; they do not prove the absence of overfitting.
-
----
-
-## 4. Hyperparameter Optimization Trajectory
-
-The current training code configures a 6-draw `RandomizedSearchCV` over five parameters, with 3-fold stratified CV and F1 scoring. The saved model and `results/summary.json` record the winning parameters and best CV F1 shown below:
-
-| Parameter | Recorded best value |
+| Parameter | Best value |
 |---|---:|
-| `n_estimators` | 200 |
-| `max_depth` | 6 |
-| `learning_rate` | 0.12 |
+| `n_estimators` | 250 |
+| `max_depth` | 5 |
+| `learning_rate` | 0.08 |
 | `subsample` | 0.9 |
-| `colsample_bytree` | 0.8 |
-| Best CV F1 | 0.660766 |
+| `colsample_bytree` | 0.7 |
 
-The existing `results/tables/tuning_results.csv` has a different schema and score range from the current search configuration. Its trial rows are not used as evidence here, and no per-trial ranking is reported.
+---
+
+## 4bis. Robustness
+
+Five split seeds (fixed XGBoost configuration): F1 0.6572 ± 0.0037, ROC-AUC 0.7972 ± 0.0029.
+
+**Protocol correction.** The earlier experiment added Gaussian noise to the preprocessed matrix, including binary and one-hot columns, which produced a drop of about 8 F1 points at sigma = 0.05. A diagnostic run showed the drop came from the binary columns. Noise is now added to the raw continuous traits (sigma as a fraction of each trait's training standard deviation) and derived features are recomputed. The old and new sigma scales are not directly comparable.
+
+| Sigma | 0.00 | 0.05 | 0.10 | 0.20 | 0.35 |
+|---|:---:|:---:|:---:|:---:|:---:|
+| F1 | 0.6546 | 0.6587 | 0.6544 | 0.6393 | 0.6097 |
+| ROC-AUC | 0.7950 | 0.7939 | 0.7908 | 0.7815 | 0.7617 |
+
+This covers noise on the eight personality traits only (one noise draw); age, education and categorical errors are not tested.
+
+---
+
+## 4ter. Dyadic Symmetry (A, B) vs (B, A)
+
+Saved Tuned XGBoost on the 20,000-pair test set:
+
+- Absolute probability gap: mean 0.0321, 95th percentile 0.0921, maximum 0.3359.
+- Decisions that flip: 4.6% at threshold 0.5, 5.3% at threshold 0.335.
+
+| Scoring | ROC-AUC | F1 @ 0.5 | F1 @ 0.335 |
+|---|:---:|:---:|:---:|
+| Raw `P(A,B)` | 0.7970 | 0.6604 | 0.6948 |
+| Symmetrized `(P(A,B)+P(B,A))/2` | 0.7982 | 0.6612 | 0.6964 |
+
+Symmetrized scoring removes the order dependence by construction. It is **proposed, not deployed**: the Flask application still scores `P(A,B)`. The threshold 0.335 was selected for raw scores and should be re-selected on out-of-fold symmetrized scores before adoption. The alternative is to augment the training data with swapped pairs and retrain. `tests/test_symmetry.py` checks a 2,000-pair sample.
 
 ---
 
