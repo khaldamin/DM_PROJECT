@@ -70,11 +70,10 @@ DM_PROJECT/
 │   │   ├── random_forest.py                # CupidRandomForest
 │   │   ├── xgboost_model.py                # CupidXGBoost
 │   │   └── clustering.py                   # KMeans, Hierarchical & DBSCAN
-│   ├── evluation/                           # Metrics, Cross-Validation & Tuning
+│   ├── evaluation/                          # Metrics, CV, Tuning & SHAP
 │   │   ├── metrics.py
 │   │   ├── cross_validation.py
-│   │   └── tuning.py
-│   ├── evaluation/
+│   │   ├── tuning.py
 │   │   └── shap_explainer.py                # Global & Local SHAP Explainability
 │   ├── train_and_evaluate.py                # Full automated training pipeline
 │   ├── run_clustering.py                    # Clustering pipeline & benchmarking

@@ -29,7 +29,7 @@ def evaluate_classification_model(model, X_test, y_test, model_name="Model"):
         "ROC-AUC": roc_auc,
         "LogLoss": loss,
         "Confusion_Matrix": cm.tolist(),
-        "Classification_Report": classification_report(y_test, y_pred, output_dict=True)
+        "Classification_Report": classification_report(y_test, y_pred, output_dict=True, zero_division=0)
     }
 
     return metrics
