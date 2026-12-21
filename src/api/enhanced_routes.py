@@ -14,6 +14,7 @@ from flask import Blueprint, current_app, jsonify, render_template
 from src.benchmark_data import load_benchmark_data
 
 enhanced_bp = Blueprint('enhanced', __name__, template_folder='../../templates', static_folder='../../static')
+CLUSTERING_NOTICE = "Analyse exploratoire uniquement — non utilisée par le modèle prédictif (silhouette = 0.0851)"
 
 
 @enhanced_bp.route('/dashboard', methods=['GET'])
@@ -25,7 +26,7 @@ def render_dashboard():
 @enhanced_bp.route('/archetypes', methods=['GET'])
 def render_archetypes():
     """Serves the interactive Personality Archetype Explorer & Quiz."""
-    return render_template('archetypes.html')
+    return render_template('archetypes.html', clustering_notice=CLUSTERING_NOTICE)
 
 
 @enhanced_bp.route('/api/model-comparison', methods=['GET'])
@@ -84,25 +85,23 @@ def get_clustering_stats():
     csv_path = os.path.join(
         current_app.root_path, "results", "tables", "clustering_comparison.csv"
     )
-    if os.path.exists(csv_path):
-        try:
-            df = pd.read_csv(csv_path)
-            return jsonify({
-                "success": True,
-                "clustering_algorithms": df.to_dict(orient='records')
-            })
-        except Exception:
-            current_app.logger.exception("Clustering metrics could not be loaded.")
-            return jsonify({
-                "success": False,
-                "error": "Les statistiques de clustering sont temporairement indisponibles.",
-            }), 500
+    context = {"exploratory_only": True, "message": CLUSTERING_NOTICE}
+    try:
+        df = pd.read_csv(csv_path)
+        if df.empty or not {"Algorithm", "N_Clusters", "Silhouette_Score"}.issubset(df.columns):
+            raise ValueError("Clustering comparison has no rows or required columns.")
+        # Missing metrics (for example, DBSCAN silhouette) are JSON null values.
+        records = df.astype(object).where(pd.notna(df), None).to_dict(orient='records')
+        return jsonify({"success": True, **context, "clustering_algorithms": records})
+    except FileNotFoundError:
+        current_app.logger.warning("Clustering comparison file is unavailable.")
+        status = 503
+    except Exception:
+        current_app.logger.exception("Clustering metrics could not be loaded.")
+        status = 500
 
     return jsonify({
-        "success": True,
-        "clustering_algorithms": [
-            {"Algorithm": "K-Means (k=4)", "N_Clusters": 4, "Silhouette_Score": 0.0851, "Davies_Bouldin_Index": 2.4191, "Calinski_Harabasz_Score": 1310.61},
-            {"Algorithm": "Hierarchical Ward (k=4)", "N_Clusters": 4, "Silhouette_Score": 0.0277, "Davies_Bouldin_Index": 3.2865, "Calinski_Harabasz_Score": 239.20},
-            {"Algorithm": "DBSCAN (eps=1.85)", "N_Clusters": 1, "Noise_Ratio": 0.0015}
-        ]
-    })
+        "success": False,
+        **context,
+        "error": "Les statistiques de clustering sont temporairement indisponibles.",
+    }), status

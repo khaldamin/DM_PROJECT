@@ -20,6 +20,13 @@
     </div>
 </section>
 
+<section class="glass-card section-block" aria-label="Seuils de classification">
+    <h2>Seuils de classification</h2>
+    <p>Seuil actif : {{ threshold.active_threshold }} (classification par le modèle sauvegardé).</p>
+    <p>Seuil expérimental : {% if threshold.optimal_threshold is not none %}{{ threshold.optimal_threshold }}{% else %}indisponible{% endif %}.
+        Statut : non vérifié. Ce seuil expérimental n’est pas utilisé pour les prédictions.</p>
+</section>
+
 <!-- Quick Match Presets & Batch Inference -->
 <section class="quick-actions-grid" aria-label="Quick Actions">
     <div class="glass-card presets-card">
