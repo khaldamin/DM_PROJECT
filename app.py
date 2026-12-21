@@ -6,7 +6,7 @@ import re
 import numpy as np
 import pandas as pd
 import shap
-from flask import Flask, jsonify, render_template, request
+from flask import Flask, jsonify, make_response, render_template, request
 from werkzeug.exceptions import HTTPException
 
 from src.data.preprocessing import CupidDataPreprocessor
@@ -107,6 +107,31 @@ def handle_unexpected_error(error):
 BEST_MODEL = None
 PREPROCESSOR = None
 EXPLAINER = None
+
+
+def threshold_metadata(summary=None):
+    """Describe the production decision rule and the unverified experiment."""
+    if summary is None:
+        try:
+            summary = load_benchmark_summary(app.root_path)
+        except Exception:
+            app.logger.warning("Threshold metadata could not be loaded.", exc_info=True)
+            summary = {}
+    if not isinstance(summary, dict):
+        summary = {}
+    value = summary.get("best_threshold")
+    valid = (
+        isinstance(value, (int, float)) and not isinstance(value, bool)
+        and 0 <= value <= 1 and math.isfinite(value)
+    )
+    return {
+        "active_threshold": 0.5,
+        "optimal_threshold": value if valid else None,
+        "threshold_status": "unverified",
+        "threshold_source": "results/summary.json:best_threshold" if valid else None,
+        "threshold_applied": False,
+        "classification_method": "model.predict",
+    }
 
 # ---------------------------------------------------------------------------
 # Required fields for /api/predict
@@ -339,7 +364,7 @@ def normalize_prediction_payload(data):
 
 @app.route('/')
 def index():
-    return render_template('index.html')
+    return render_template('index.html', threshold=threshold_metadata())
 
 @app.route('/dataquality')
 def data_quality():
@@ -798,7 +823,8 @@ def benchmark():
     return render_template(
         'benchmark.html',
         models=models,
-        summary=summary
+        summary=summary,
+        threshold=threshold_metadata(summary)
     )
 
 
@@ -889,11 +915,15 @@ def batch_inference():
                 error="Le fichier n’a pas pu être traité par le service de prédiction."
             ), 500
 
-    return render_template(
+    response = make_response(render_template(
         'batch_inference.html',
         predictions=predictions,
         error=error
-    )
+    ))
+    if predictions is not None:
+        # The batch endpoint returns HTML. Publish the same metadata in a header.
+        response.headers["X-Threshold-Metadata"] = json.dumps(threshold_metadata())
+    return response
 
 
 @app.route('/download-predictions', methods=['POST'])
@@ -1013,6 +1043,7 @@ def predict():
 
         return jsonify({
             "success": True,
+            "threshold_metadata": threshold_metadata(),
             "compatibility_score": score,
             "compatible": pred,
             "estimated_longevity_months": max(3, min(120, longevity)),
